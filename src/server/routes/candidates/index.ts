@@ -14,7 +14,10 @@ import {
   updateCandidate,
   deleteCandidate,
   getCandidatesForPartnership,
+  findCandidateIdByPassportNumber,
 } from '../../db/queries/candidateQueries'
+import { validateSession } from '../../middleware/validateSession'
+import { scanPassportImage } from '../../utils/passportScan'
 
 declare global {
   namespace Express {
@@ -31,8 +34,10 @@ const router = Router()
 const uploadsBaseDir = path.join(process.cwd(), 'uploads')
 const profilePicturesDir = path.join(uploadsBaseDir, 'candidates', 'profile_pictures')
 const cvsDir = path.join(uploadsBaseDir, 'candidates', 'cvs')
+// Kept outside uploads/ because that directory is served without authentication.
+const passportsDir = path.join(process.cwd(), 'private', 'passports')
 
-;[profilePicturesDir, cvsDir].forEach(dir => {
+;[profilePicturesDir, cvsDir, passportsDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true })
   }
@@ -76,11 +81,36 @@ const resumeUpload = multer({
   },
 })
 
+const PASSPORT_EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' }
+const isPassportMimeType = (mimetype: string) => mimetype === 'image/jpeg' || mimetype === 'image/png'
+
+const candidateFileStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, file.fieldname === 'passport' ? passportsDir : profilePicturesDir)
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9)
+    if (file.fieldname === 'passport') {
+      cb(null, `passport-${uniqueSuffix}${PASSPORT_EXTENSIONS[file.mimetype]}`)
+      return
+    }
+    const ext = path.extname(file.originalname)
+    const name = file.fieldname === 'profilePicture' ? 'profile' : 'resume'
+    cb(null, `${name}-${uniqueSuffix}${ext}`)
+  },
+})
+
 const upload = multer({
-  storage: createStorage(profilePicturesDir),
+  storage: candidateFileStorage,
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (file.fieldname === 'profilePicture') {
+    if (file.fieldname === 'passport') {
+      if (isPassportMimeType(file.mimetype)) {
+        cb(null, true)
+      } else {
+        cb(new Error('Passport must be a JPG or PNG image'))
+      }
+    } else if (file.fieldname === 'profilePicture') {
       if (file.mimetype.startsWith('image/')) {
         cb(null, true)
       } else {
@@ -98,6 +128,42 @@ const upload = multer({
     }
   },
 })
+
+const passportScanUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (isPassportMimeType(file.mimetype)) {
+      cb(null, true)
+    } else {
+      cb(new Error('Passport must be a JPG or PNG image'))
+    }
+  },
+})
+
+const PASSPORT_DUPLICATE_MESSAGE = 'A candidate with this passport number already exists'
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+function hasJpegOrPngSignature(header: Buffer): boolean {
+  const isJpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
+  return isJpeg || header.subarray(0, 8).equals(PNG_SIGNATURE)
+}
+
+async function isJpegOrPngFile(file: File): Promise<boolean> {
+  const header = Buffer.alloc(8)
+  const handle = await fs.promises.open(file.path, 'r')
+  try {
+    await handle.read(header, 0, 8, 0)
+  } finally {
+    await handle.close()
+  }
+  return hasJpegOrPngSignature(header)
+}
+
+async function removePassportFile(filename: string | null | undefined): Promise<void> {
+  if (!filename) return
+  await fs.promises.unlink(path.join(passportsDir, path.basename(filename))).catch(() => undefined)
+}
 
 router.get('/', async (req, res) => {
   try {
@@ -155,15 +221,29 @@ router.get('/:candidateId', async (req, res) => {
   }
 })
 
-router.post('/', (req: Request, res: Response, next) => {
-  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }])(req, res, (err) => {
+router.post('/', validateSession, (req: Request, res: Response, next) => {
+  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }])(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message })
     next()
   })
 }, async (req: Request, res: Response) => {
+  const passportFile = (req.files as any)?.passport?.[0] as File | undefined
   try {
     const files = req.files as any
     const data: any = { ...req.body }
+    delete data.passport_image
+    delete data.passport_removed
+
+    if (!passportFile || !(await isJpegOrPngFile(passportFile))) {
+      await removePassportFile(passportFile?.filename)
+      return res.status(400).json({ success: false, error: 'A JPG or PNG passport image is required' })
+    }
+    data.passport_image = passportFile.filename
+
+    if (data.passport_number && (await findCandidateIdByPassportNumber(data.passport_number))) {
+      await removePassportFile(passportFile.filename)
+      return res.status(409).json({ success: false, error: PASSPORT_DUPLICATE_MESSAGE })
+    }
 
     if (files?.profilePicture?.[0]) {
       const file = files.profilePicture[0]
@@ -226,6 +306,7 @@ router.post('/', (req: Request, res: Response, next) => {
 
     res.status(201).json({ success: true, data: candidate })
   } catch (error) {
+    await removePassportFile(passportFile?.filename)
     console.error('Error creating candidate:', error)
     const message = error instanceof Error ? error.message : 'Failed to create candidate'
     const statusCode = message.includes('required') ? 400 : 500
@@ -233,15 +314,36 @@ router.post('/', (req: Request, res: Response, next) => {
   }
 })
 
-router.put('/:candidateId', (req: Request, res: Response, next) => {
-  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }])(req, res, (err) => {
+router.put('/:candidateId', validateSession, (req: Request, res: Response, next) => {
+  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }])(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message })
     next()
   })
 }, async (req: Request, res: Response) => {
+  const passportFile = (req.files as any)?.passport?.[0] as File | undefined
+  const removePassport = req.body.passport_removed === 'true'
   try {
     const files = req.files as any
     const data: any = { ...req.body }
+    delete data.passport_image
+    delete data.passport_removed
+
+    if (passportFile) {
+      if (!(await isJpegOrPngFile(passportFile))) {
+        await removePassportFile(passportFile.filename)
+        return res.status(400).json({ success: false, error: 'A JPG or PNG passport image is required' })
+      }
+      data.passport_image = passportFile.filename
+    } else if (removePassport) {
+      data.passport_image = null
+    }
+
+    if (data.passport_number && (await findCandidateIdByPassportNumber(data.passport_number, req.params.candidateId))) {
+      await removePassportFile(passportFile?.filename)
+      return res.status(409).json({ success: false, error: PASSPORT_DUPLICATE_MESSAGE })
+    }
+
+    const previous = passportFile || removePassport ? await getCandidateById(req.params.candidateId) : null
 
     if (files?.profilePicture?.[0]) {
       const file = files.profilePicture[0]
@@ -266,10 +368,15 @@ router.put('/:candidateId', (req: Request, res: Response, next) => {
 
     const candidate = await updateCandidate(req.params.candidateId, data)
     if (!candidate) {
+      await removePassportFile(passportFile?.filename)
       return res.status(404).json({ success: false, error: 'Candidate not found' })
+    }
+    if (previous?.passport_image && previous.passport_image !== candidate.passport_image) {
+      await removePassportFile(previous.passport_image)
     }
     res.json({ success: true, data: candidate })
   } catch (error) {
+    await removePassportFile(passportFile?.filename)
     console.error('Error updating candidate:', error)
     const message = error instanceof Error ? error.message : 'Failed to update candidate'
     res.status(500).json({ success: false, error: message })
@@ -291,5 +398,49 @@ router.delete('/:candidateId', async (req, res) => {
   }
 })
 
+
+router.post('/passport/scan', validateSession, (req: Request, res: Response, next) => {
+  passportScanUpload.single('passport')(req, res, (err) => {
+    if (err) return res.status(400).json({ success: false, error: err.message })
+    next()
+  })
+}, async (req: Request, res: Response) => {
+  const file = req.file
+  if (!file || !hasJpegOrPngSignature(file.buffer.subarray(0, 8))) {
+    return res.status(400).json({ success: false, error: 'A JPG or PNG passport image is required' })
+  }
+  try {
+    const scan = await scanPassportImage(file.buffer)
+    if (!scan) {
+      return res.status(422).json({ success: false, error: 'No passport machine-readable zone was found in this image' })
+    }
+    res.json({ success: true, data: scan })
+  } catch (error) {
+    console.error('Error scanning passport:', error)
+    res.status(500).json({ success: false, error: 'Passport scan failed' })
+  }
+})
+
+router.get('/:candidateId/passport', validateSession, async (req: Request, res: Response) => {
+  try {
+    const candidate = await getCandidateById(req.params.candidateId)
+    if (!candidate?.passport_image) {
+      return res.status(404).json({ success: false, error: 'Passport image not found' })
+    }
+    const filePath = path.join(passportsDir, path.basename(candidate.passport_image))
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: 'Passport image not found' })
+    }
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.sendFile(filePath, (err) => {
+      if (err && !res.headersSent) {
+        res.status(500).json({ success: false, error: 'Failed to send passport image' })
+      }
+    })
+  } catch (error) {
+    console.error('Error fetching passport image:', error)
+    res.status(500).json({ success: false, error: 'Failed to fetch passport image' })
+  }
+})
 
 export default router

@@ -6,6 +6,8 @@ export interface Candidate {
   candidate_id: string
   name: string
   passport_number: string | null
+  passport_expiry_date: string | null
+  passport_image: string | null
   phone_number: string | null
   password_hash: string | null
   profile_picture: string | null
@@ -29,6 +31,20 @@ export interface Candidate {
   created_at: Date
   updated_at: Date
   employed_by?: string | null
+}
+
+export async function findCandidateIdByPassportNumber(
+  passportNumber: string,
+  excludeCandidateId?: string,
+): Promise<string | null> {
+  const result = await pool.query(
+    `SELECT candidate_id FROM candidates
+     WHERE UPPER(passport_number) = UPPER($1)
+       AND ($2::text IS NULL OR candidate_id::text <> $2::text)
+     LIMIT 1`,
+    [passportNumber, excludeCandidateId ?? null],
+  )
+  return result.rows[0]?.candidate_id ?? null
 }
 
 export async function getAllCandidates(): Promise<Candidate[]> {

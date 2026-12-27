@@ -71,6 +71,12 @@ async function runMigrations() {
         await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS preferred_work_country VARCHAR(255)`,
         )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS passport_expiry_date DATE`,
+        )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS passport_image VARCHAR(255)`,
+        )
 
         // Alter candidates table to increase skill_level to TEXT to support multiple skills
         try {

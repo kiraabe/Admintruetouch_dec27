@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
+import Cookies from 'js-cookie'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Card from '@/components/ui/Card'
@@ -12,6 +13,8 @@ interface Candidate {
   candidate_id: string
   name: string
   passport_number: string | null
+  passport_expiry_date: string | null
+  passport_image: string | null
   phone_number: string | null
   gender: string | null
   age: number | null
@@ -75,6 +78,38 @@ const COMMON_LANGUAGES = ['English', 'Amharic', 'Afaan Oromo', 'Arabic', 'French
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
 
+const PASSPORT_NUMBER_REGEX = /^[A-Z0-9]{1,9}$/
+const PASSPORT_NUMBER_ERROR = 'Invalid passport number. Use 1-9 letters or digits'
+const PASSPORT_TYPES = ['image/jpeg', 'image/png']
+const PASSPORT_MAX_SIZE = 10 * 1024 * 1024
+const UNCERTAIN_FIELD_CLASS = 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
+const PASSPORT_SCAN_FIELDS = ['name', 'passport_number', 'gender', 'date_of_birth', 'nationality', 'passport_expiry_date'] as const
+type PassportScanFieldName = (typeof PASSPORT_SCAN_FIELDS)[number]
+const PASSPORT_SCAN_LABELS: Record<PassportScanFieldName, string> = {
+  name: 'Name',
+  passport_number: 'Passport Number',
+  gender: 'Gender',
+  date_of_birth: 'Date of Birth',
+  nationality: 'Nationality',
+  passport_expiry_date: 'Passport Expiry Date',
+}
+interface PassportScanField {
+  value: string | null
+  verified: boolean
+  reason?: string
+}
+type PassportScanResult = Record<PassportScanFieldName, PassportScanField>
+
+const getAuthToken = () => Cookies.get('token') || localStorage.getItem('token')
+
+const readFileAsDataUrl = (file: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+
 const EditCandidate = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -98,10 +133,19 @@ const EditCandidate = () => {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([])
   const [languageSearchInput, setLanguageSearchInput] = useState('')
+  const [passportFile, setPassportFile] = useState<File | null>(null)
+  const [passportPreview, setPassportPreview] = useState('')
+  const [passportRemoved, setPassportRemoved] = useState(false)
+  const [scanningPassport, setScanningPassport] = useState(false)
+  const [passportScanError, setPassportScanError] = useState('')
+  const [uncertainFields, setUncertainFields] = useState<Record<string, string>>({})
+  const passportEditedFields = useRef(new Set<string>())
+  const passportScanRequest = useRef(0)
 
   const [formData, setFormData] = useState({
     name: '',
     passport_number: '',
+    passport_expiry_date: '',
     phone_number: '',
     gender: '',
     date_of_birth: '',
@@ -117,6 +161,11 @@ const EditCandidate = () => {
     current_location: '',
     medical_status: '',
   })
+
+  const formDataRef = useRef(formData)
+  useEffect(() => {
+    formDataRef.current = formData
+  }, [formData])
 
   useEffect(() => {
     if (!isNewCandidate) {
@@ -142,9 +191,14 @@ const EditCandidate = () => {
           formattedDateOfBirth = dateObj.toISOString().split('T')[0]
         }
 
+        const formattedPassportExpiry = cand.passport_expiry_date
+          ? new Date(cand.passport_expiry_date).toISOString().split('T')[0]
+          : ''
+
         setFormData({
           name: cand.name || '',
           passport_number: cand.passport_number || '',
+          passport_expiry_date: formattedPassportExpiry,
           phone_number: cand.phone_number || '',
           gender: cand.gender || '',
           date_of_birth: formattedDateOfBirth,
@@ -237,6 +291,10 @@ const EditCandidate = () => {
 
         if (cand.profile_picture) {
           setProfilePicturePreview(getCandidateProfilePictureUrl(cand.candidate_id, cand.profile_picture))
+        }
+
+        if (cand.passport_image) {
+          loadStoredPassport(cand.candidate_id)
         }
 
         if (cand.resume_url) {
@@ -334,7 +392,128 @@ const EditCandidate = () => {
     return ''
   }
 
+  const uncertainInputClass = (field: string) => (uncertainFields[field] ? UNCERTAIN_FIELD_CLASS : '')
+
+  const markFieldEdited = (field: string) => {
+    passportEditedFields.current.add(field)
+    setUncertainFields((prev) => {
+      if (!(field in prev)) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
+
+  const loadStoredPassport = async (candidateId: string) => {
+    try {
+      const response = await fetch(`/api/candidates/${candidateId}/passport`, {
+        headers: { Authorization: `Bearer ${getAuthToken()}` },
+      })
+      if (!response.ok) throw new Error('Failed to load passport image')
+      setPassportPreview(await readFileAsDataUrl(await response.blob()))
+    } catch (error) {
+      console.error('Error loading passport image:', error)
+      notify.error('Error', 'Could not load the stored passport image')
+    }
+  }
+
+  const scanPassport = async (file: File) => {
+    const requestId = ++passportScanRequest.current
+    setScanningPassport(true)
+    setPassportScanError('')
+    try {
+      const body = new FormData()
+      body.append('passport', file)
+      const response = await fetch('/api/candidates/passport/scan', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getAuthToken()}` },
+        body,
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Could not read the passport')
+      if (requestId === passportScanRequest.current) applyPassportScan(data.data)
+    } catch (error) {
+      if (requestId === passportScanRequest.current) {
+        const message = error instanceof Error ? error.message : 'Could not read the passport'
+        setPassportScanError(`${message}. Enter the details manually.`)
+      }
+    } finally {
+      if (requestId === passportScanRequest.current) setScanningPassport(false)
+    }
+  }
+
+  const applyPassportScan = (scan: PassportScanResult) => {
+    const current = formDataRef.current
+    const conflicts = PASSPORT_SCAN_FIELDS.filter(
+      (field) =>
+        scan[field].value !== null &&
+        passportEditedFields.current.has(field) &&
+        current[field] !== '' &&
+        current[field] !== scan[field].value,
+    )
+    const overwriteEdited =
+      conflicts.length === 0 ||
+      window.confirm(
+        `You edited ${conflicts.map((field) => PASSPORT_SCAN_LABELS[field]).join(', ')}. Replace ${conflicts.length > 1 ? 'these values' : 'this value'} with the ones read from the passport?`,
+      )
+
+    const updates: Partial<typeof formData> = {}
+    const nextUncertain: Record<string, string> = {}
+    for (const field of PASSPORT_SCAN_FIELDS) {
+      const { value, verified, reason } = scan[field]
+      if (value !== null && (overwriteEdited || !conflicts.includes(field))) {
+        updates[field] = value
+        passportEditedFields.current.delete(field)
+      }
+      if (!verified) {
+        nextUncertain[field] = reason || 'Could not be read confidently. Check against the passport.'
+      }
+    }
+
+    const scannedErrors: Record<string, string> = {}
+    if (updates.name !== undefined) scannedErrors.name = validateName(updates.name)
+    if (updates.date_of_birth !== undefined) scannedErrors.date_of_birth = validateDateOfBirth(updates.date_of_birth)
+    if (updates.passport_number !== undefined) {
+      scannedErrors.passport_number = PASSPORT_NUMBER_REGEX.test(updates.passport_number) ? '' : PASSPORT_NUMBER_ERROR
+    }
+
+    setFormData((prev) => ({ ...prev, ...updates }))
+    setFieldErrors((prev) => ({ ...prev, ...scannedErrors }))
+    setUncertainFields(nextUncertain)
+  }
+
+  const handlePassportSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!PASSPORT_TYPES.includes(file.type)) {
+      notify.error('Invalid File', 'Passport must be a JPG or PNG image')
+      return
+    }
+    if (file.size > PASSPORT_MAX_SIZE) {
+      notify.error('Invalid File', 'Passport image must be less than 10MB')
+      return
+    }
+    setPassportFile(file)
+    setPassportRemoved(false)
+    setFieldErrors((prev) => ({ ...prev, passport: '' }))
+    readFileAsDataUrl(file)
+      .then(setPassportPreview)
+      .catch(() => notify.error('Invalid File', 'Could not read the passport image'))
+    await scanPassport(file)
+  }
+
+  const handleRemovePassport = () => {
+    passportScanRequest.current += 1
+    setScanningPassport(false)
+    setPassportFile(null)
+    setPassportPreview('')
+    setPassportScanError('')
+    setPassportRemoved(!isNewCandidate && Boolean(candidate?.passport_image))
+  }
+
   const handleFieldChange = (field: string, value: string) => {
+    markFieldEdited(field)
     setFormData({ ...formData, [field]: value })
 
     let error = ''
@@ -448,6 +627,10 @@ const EditCandidate = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (scanningPassport) {
+      notify.error('Please wait', 'The passport is still being read')
+      return
+    }
     const newErrors: Record<string, string> = {}
 
     newErrors.name = validateName(formData.name)
@@ -455,11 +638,12 @@ const EditCandidate = () => {
 
     if (!formData.passport_number) {
       newErrors.passport_number = 'Passport number is required'
-    } else {
-      const passportRegex = /^E\d{6}$/
-      if (!passportRegex.test(formData.passport_number)) {
-        newErrors.passport_number = 'Invalid passport number. Expected format: E123456'
-      }
+    } else if (!PASSPORT_NUMBER_REGEX.test(formData.passport_number)) {
+      newErrors.passport_number = PASSPORT_NUMBER_ERROR
+    }
+
+    if (isNewCandidate && !passportFile) {
+      newErrors.passport = 'Passport image is required'
     }
 
     if (!formData.gender) {
@@ -538,6 +722,12 @@ const EditCandidate = () => {
 
       if (selectedLanguages.length > 0) {
         formDataToSend.append('language_skills', selectedLanguages.join(', '))
+      }
+
+      if (passportFile) {
+        formDataToSend.append('passport', passportFile)
+      } else if (passportRemoved) {
+        formDataToSend.append('passport_removed', 'true')
       }
 
       if (profilePicture) {
@@ -646,6 +836,64 @@ const EditCandidate = () => {
               <div className="flex flex-col md:flex-row gap-4">
                 {/* Left Column - Form Fields */}
                 <div className="gap-4 flex flex-col flex-auto">
+                  {/* Passport Section */}
+                  <Card className="card-border">
+                    <div className="card-body">
+                      <h4 className="mb-6 font-semibold">{isNewCandidate ? 'Passport *' : 'Passport'}</h4>
+                      <div className="bg-gray-100 dark:bg-gray-700 rounded-lg text-center p-4">
+                        {passportPreview ? (
+                          <img
+                            src={passportPreview}
+                            alt="Passport preview"
+                            className="mx-auto max-h-72 w-full object-contain rounded bg-white"
+                          />
+                        ) : (
+                          <div className="flex h-40 items-center justify-center rounded border-2 border-dashed border-gray-300 dark:border-gray-500 text-sm text-gray-500 dark:text-gray-400">
+                            No passport uploaded
+                          </div>
+                        )}
+                        {scanningPassport && (
+                          <p className="mt-4 text-sm text-gray-700 dark:text-gray-300" role="status">
+                            Reading passport...
+                          </p>
+                        )}
+                        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png"
+                            onChange={handlePassportSelect}
+                            className="hidden"
+                            id="passportInput"
+                          />
+                          <Button
+                            type="button"
+                            loading={scanningPassport}
+                            onClick={() => document.getElementById('passportInput')?.click()}
+                          >
+                            {passportPreview ? 'Replace' : 'Upload Passport'}
+                          </Button>
+                          {passportPreview && (
+                            <Button
+                              type="button"
+                              disabled={scanningPassport}
+                              onClick={handleRemovePassport}
+                              className="bg-transparent border border-red-500 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10"
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">JPG or PNG, up to 10MB</p>
+                        {passportScanError && (
+                          <p className="text-red-600 dark:text-red-400 text-xs mt-2">{passportScanError}</p>
+                        )}
+                        {fieldErrors.passport && (
+                          <p className="text-red-600 dark:text-red-400 text-xs mt-2">{fieldErrors.passport}</p>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+
                   {/* Overview Section */}
                   <Card className="card-border">
                     <div className="card-body">
@@ -658,8 +906,11 @@ const EditCandidate = () => {
                             onChange={(e) => handleFieldChange('name', e.target.value)}
                             placeholder="Candidate Name"
                             maxLength={255}
-                            className={fieldErrors.name ? 'border-red-500' : ''}
+                            className={fieldErrors.name ? 'border-red-500' : uncertainInputClass('name')}
                           />
+                          {uncertainFields.name && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.name}</p>
+                          )}
                           {fieldErrors.name && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.name}</p>
                           )}
@@ -670,25 +921,23 @@ const EditCandidate = () => {
                           <Input
                             value={formData.passport_number}
                             onChange={(e) => {
-                              let value = e.target.value.toUpperCase()
-                              value = value.replace(/[^A-Z0-9]/g, '')
-                              if (value.length <= 7) {
-                                setFormData({ ...formData, passport_number: value })
-                                if (fieldErrors.passport_number) {
-                                  setFieldErrors({ ...fieldErrors, passport_number: '' })
-                                }
+                              const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                              if (value.length <= 9) {
+                                handleFieldChange('passport_number', value)
                               }
                             }}
                             onBlur={() => {
-                              const passportRegex = /^E\d{6}$/
-                              if (formData.passport_number && !passportRegex.test(formData.passport_number)) {
-                                setFieldErrors({ ...fieldErrors, passport_number: 'Invalid passport number. Expected format: E123456' })
+                              if (formData.passport_number && !PASSPORT_NUMBER_REGEX.test(formData.passport_number)) {
+                                setFieldErrors({ ...fieldErrors, passport_number: PASSPORT_NUMBER_ERROR })
                               }
                             }}
-                            placeholder="E123456"
-                            maxLength={7}
-                            className={fieldErrors.passport_number ? 'border-red-500' : ''}
+                            placeholder="Read from passport scan"
+                            maxLength={9}
+                            className={fieldErrors.passport_number ? 'border-red-500' : uncertainInputClass('passport_number')}
                           />
+                          {uncertainFields.passport_number && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.passport_number}</p>
+                          )}
                           {fieldErrors.passport_number && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.passport_number}</p>
                           )}
@@ -698,8 +947,8 @@ const EditCandidate = () => {
                           <label className="form-label mb-2">Gender *</label>
                           <select
                             value={formData.gender}
-                            onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                            className={`w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 ${fieldErrors.gender ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
+                            onChange={(e) => handleFieldChange('gender', e.target.value)}
+                            className={`w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 ${fieldErrors.gender ? 'border-red-500' : uncertainFields.gender ? UNCERTAIN_FIELD_CLASS : 'border-gray-300 dark:border-gray-600'}`}
                           >
                             <option value="">Select gender</option>
                             {GENDERS.map((g) => (
@@ -708,6 +957,9 @@ const EditCandidate = () => {
                               </option>
                             ))}
                           </select>
+                          {uncertainFields.gender && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.gender}</p>
+                          )}
                           {fieldErrors.gender && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.gender}</p>
                           )}
@@ -719,10 +971,26 @@ const EditCandidate = () => {
                             type="date"
                             value={formData.date_of_birth}
                             onChange={(e) => handleFieldChange('date_of_birth', e.target.value)}
-                            className={fieldErrors.date_of_birth ? 'border-red-500' : ''}
+                            className={fieldErrors.date_of_birth ? 'border-red-500' : uncertainInputClass('date_of_birth')}
                           />
+                          {uncertainFields.date_of_birth && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.date_of_birth}</p>
+                          )}
                           {fieldErrors.date_of_birth && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.date_of_birth}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Passport Expiry Date</label>
+                          <Input
+                            type="date"
+                            value={formData.passport_expiry_date}
+                            onChange={(e) => handleFieldChange('passport_expiry_date', e.target.value)}
+                            className={uncertainInputClass('passport_expiry_date')}
+                          />
+                          {uncertainFields.passport_expiry_date && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.passport_expiry_date}</p>
                           )}
                         </div>
 
@@ -763,7 +1031,7 @@ const EditCandidate = () => {
                               aria-autocomplete="list"
                               aria-expanded={showNationalitySuggestions}
                               aria-controls="nationality-suggestions"
-                              className={fieldErrors.nationality ? 'border-red-500' : ''}
+                              className={fieldErrors.nationality ? 'border-red-500' : uncertainInputClass('nationality')}
                             />
                             {showNationalitySuggestions && nationalitySuggestions.length > 0 && (
                               <div
@@ -789,6 +1057,9 @@ const EditCandidate = () => {
                               </div>
                             )}
                           </div>
+                          {uncertainFields.nationality && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.nationality}</p>
+                          )}
                           {fieldErrors.nationality && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.nationality}</p>
                           )}
@@ -1318,7 +1589,7 @@ const EditCandidate = () => {
                         </span>
                       </Button>
                     )}
-                    <Button type="submit">{isNewCandidate ? 'Create' : 'Save'}</Button>
+                    <Button type="submit" disabled={scanningPassport}>{isNewCandidate ? 'Create' : 'Save'}</Button>
                   </div>
                 </div>
               </div>

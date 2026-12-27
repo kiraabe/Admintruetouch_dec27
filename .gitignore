@@ -25,3 +25,5 @@ build
 *.sln
 *.sw?
 .vite-cache/
+# Private uploads (not served statically)
+private/
