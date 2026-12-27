@@ -21,7 +21,7 @@ interface Partnership {
   contact_person_name: string
   phone_number: string
   service_city: string
-  status: 'active' | 'inactive' | 'pending'
+  status: 'active' | 'inactive' | 'pending' | 'closed'
   created_at: string
   updated_at: string
 }
@@ -168,6 +168,8 @@ const Partnership = () => {
         return 'bg-orange-200'
       case 'inactive':
         return 'bg-red-200'
+      case 'closed':
+        return 'bg-gray-300'
       default:
         return 'bg-gray-200'
     }

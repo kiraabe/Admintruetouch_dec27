@@ -19,7 +19,7 @@ interface Partnership {
   contact_person_name: string
   phone_number: string
   service_city: string
-  status: 'active' | 'inactive' | 'pending'
+  status: 'active' | 'inactive' | 'pending' | 'closed'
   created_at: string
   updated_at: string
 }
@@ -426,7 +426,7 @@ const EditPartnership = () => {
                               onChange={(e) =>
                                 setFormData({
                                   ...formData,
-                                  status: e.target.value as 'pending' | 'active' | 'inactive',
+                                  status: e.target.value as 'pending' | 'active' | 'inactive' | 'closed',
                                 })
                               }
                               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12"
@@ -435,6 +435,7 @@ const EditPartnership = () => {
                               <option value="pending">Pending</option>
                               <option value="active">Active</option>
                               <option value="inactive">Inactive</option>
+                              <option value="closed">Closed</option>
                             </select>
                           </div>
                         )}
