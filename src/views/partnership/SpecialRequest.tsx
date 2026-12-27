@@ -560,10 +560,11 @@ const SpecialRequest = () => {
         width={1600}
         scrollable={false}
         closable={false}
-        className="w-screen! h-screen! max-w-none! top-0! left-0! transform-none! rounded-none!"
+        className="inset-0! w-full! h-full! max-w-none! transform-none! rounded-none! overflow-hidden!"
+        contentClassName="p-0! m-0! sm:m-0! rounded-none! shadow-none!"
       >
         {selectedRequest && (
-          <div className="flex flex-col h-screen">
+          <div className="flex flex-col h-full">
             <div className="flex items-start justify-between gap-4 px-6 md:px-10 py-6 border-b border-gray-200 dark:border-gray-700">
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold truncate">{selectedRequest.company_name}</h2>
