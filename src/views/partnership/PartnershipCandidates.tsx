@@ -37,7 +37,6 @@ interface Candidate {
   city: string | null
   current_location: string | null
   profile_picture: string | null
-  resume_url: string | null
   medical_status: string | null
   status: string | null
   created_at: Date
@@ -81,6 +80,7 @@ const PartnershipCandidates = () => {
   const [showInfoModal, setShowInfoModal] = useState(false)
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null)
   const [loading, setLoading] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [filters, setFilters] = useState<Partial<Candidate>>({})
   const [activeTab, setActiveTab] = useState('available')
   const [sortColumn, setSortColumn] = useState<string | null>(null)
@@ -270,45 +270,23 @@ const PartnershipCandidates = () => {
     }
   }
 
-  const handleDownload = () => {
-    const headers = [
-      'Name',
-      'Phone',
-      'Passport',
-      'Gender',
-      'Age',
-      'Nationality',
-      'Job Category',
-      'Preferred Work Country',
-      'Skill Level',
-      'Country',
-      'Status',
-    ]
-    const csv = [
-      headers,
-      ...filteredCandidates.map((c) => [
-        c.name,
-        c.phone_number || '',
-        c.passport_number || '',
-        c.gender || '',
-        c.age || '',
-        c.nationality || '',
-        c.job_category || '',
-        c.preferred_work_country || '',
-        parseSkillLevel(c.skill_level),
-        c.country || '',
-        c.status || '',
-      ]),
-    ]
-      .map((row) => row.join(','))
-      .join('\n')
+  // Downloads one CV per selected candidate, or per listed candidate when none are selected.
+  const handleDownload = async () => {
+    const targets = selectedCandidates.length
+      ? candidates.filter((c) => selectedCandidates.includes(c.candidate_id))
+      : filteredCandidates
+    if (targets.length === 0) {
+      notify.error('Error', 'No candidates to download')
+      return
+    }
 
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'partnership-candidates.csv'
-    a.click()
+    setDownloading(true)
+    for (const candidate of targets) {
+      await openCandidateCv(candidate.candidate_id, candidate.name, 'download')
+      // A short pause stops the browser from dropping back-to-back downloads.
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    }
+    setDownloading(false)
   }
 
   const handleSelectAll = (checked: boolean) => {
@@ -350,6 +328,7 @@ const PartnershipCandidates = () => {
             )}
             <button
               onClick={handleDownload}
+              disabled={downloading}
               className="button bg-white border border-gray-300 dark:bg-gray-700 dark:border-gray-700 ring-primary dark:ring-white hover:border-primary dark:hover:border-white hover:ring-1 hover:text-primary dark:hover:text-white dark:hover:bg-transparent text-gray-600 dark:text-gray-100 h-12 rounded-xl px-5 py-2 button-press-feedback"
             >
               <span className="flex gap-1 items-center justify-center">
@@ -370,7 +349,13 @@ const PartnershipCandidates = () => {
                     <path d="M9 19l3 3l3 -3"></path>
                   </svg>
                 </span>
-                <span>Download</span>
+                <span>
+                  {downloading
+                    ? 'Downloading...'
+                    : selectedCandidates.length > 0
+                      ? `Download CVs (${selectedCandidates.length})`
+                      : 'Download CVs'}
+                </span>
               </span>
             </button>
           </div>
@@ -640,30 +625,18 @@ const PartnershipCandidates = () => {
                           </svg>
                           <span>View Info</span>
                         </button>
-                        {candidate.resume_url && (
-                          <a
-                            href={`/uploads/candidates/cvs/${candidate.resume_url}`}
-                            download
-                            className="w-full flex items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                          >
-                            <svg
-                              stroke="currentColor"
-                              fill="none"
-                              strokeWidth="2"
-                              viewBox="0 0 24 24"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              height="1em"
-                              width="1em"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path d="M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4"></path>
-                              <path d="M12 13l0 9"></path>
-                              <path d="M9 19l3 3l3 -3"></path>
-                            </svg>
-                            <span>Download Resume</span>
-                          </a>
-                        )}
+                        <button
+                          onClick={() => openCandidateCv(candidate.candidate_id, candidate.name, 'preview')}
+                          className="w-full flex items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        >
+                          <span>Preview CV</span>
+                        </button>
+                        <button
+                          onClick={() => openCandidateCv(candidate.candidate_id, candidate.name, 'download')}
+                          className="w-full flex items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        >
+                          <span>Download CV</span>
+                        </button>
                       </Dropdown>
                     </div>
                   </div>
@@ -842,35 +815,8 @@ const PartnershipCandidates = () => {
 
             {/* Document & Timestamps */}
             <div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 mb-4 uppercase tracking-widest">Documents & Timestamps</h3>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 mb-4 uppercase tracking-widest">Timestamps</h3>
               <div className="grid grid-cols-1 gap-4">
-                {selectedCandidate.resume_url && (
-                  <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-2">Resume</p>
-                    <a
-                      href={selectedCandidate.resume_url.includes('/') ? `/uploads/candidates/cvs/${selectedCandidate.resume_url.split('/').pop()}` : `/uploads/candidates/cvs/${selectedCandidate.resume_url}`}
-                      download
-                      className="inline-flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline font-medium"
-                    >
-                      <svg
-                        stroke="currentColor"
-                        fill="none"
-                        strokeWidth="2"
-                        viewBox="0 0 24 24"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        height="1em"
-                        width="1em"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path d="M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4"></path>
-                        <path d="M12 13l0 9"></path>
-                        <path d="M9 19l3 3l3 -3"></path>
-                      </svg>
-                      Download Resume
-                    </a>
-                  </div>
-                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
                     <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Created</p>
