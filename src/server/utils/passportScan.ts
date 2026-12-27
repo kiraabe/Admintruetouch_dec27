@@ -120,21 +120,34 @@ function parseSecondLine(line: string): string | null {
 
 // First MRZ line: P, type, issuer(3), SURNAME<<GIVEN<NAMES, then "<" fillers.
 // OCR often reads the fillers as K, L, C, E or S, so everything after the names is discarded.
-function parseFirstLine(line: string): string | null {
+function parseFirstLine(line: string): { mrzLine: string; standard: boolean } | null {
   const match = line.match(/P[A-Z<][A-Z<]{3}([A-Z<]+)/)
   if (!match || !match[1].includes('<<')) return null
 
-  const [surname, ...rest] = match[1].split('<<')
-  const given = (rest[0] ?? '')
-    .replace(/[KLCES]{3,}.*$/, '')
-    .split('<')
-    .filter((part, index) => part.length > 1 && (index === 0 || !/^[KLCES]+$/.test(part)))
-    .join('<')
+  const cleanParts = (value: string) =>
+    value
+      .replace(/[KLCES]{3,}.*$/, '')
+      .split('<')
+      .filter((part, index) => part.length > 1 && (index === 0 || !/^[KLCES]+$/.test(part)))
+
+  const [beforeSeparator, afterSeparator = ''] = match[1].split('<<')
+  let surname = beforeSeparator
+  let given = cleanParts(afterSeparator).join('<')
+
+  const standard = Boolean(given)
+
+  // Some passports, or a misread "<", leave a single "<" between surname and given names.
+  if (!given) {
+    const [first = '', ...others] = cleanParts(beforeSeparator)
+    surname = first
+    given = others.join('<')
+  }
   if (!surname.replace(/</g, '') || !given) return null
 
-  return `${line.slice(match.index!, match.index! + 5)}${surname}<<${given}`
+  const mrzLine = `${line.slice(match.index!, match.index! + 5)}${surname}<<${given}`
     .padEnd(TD3_LINE_LENGTH, '<')
     .slice(0, TD3_LINE_LENGTH)
+  return { mrzLine, standard }
 }
 
 function normalizeOcrLines(text: string): string[] {
@@ -155,6 +168,8 @@ function countValidCheckDigits(line: string): number {
 
 interface MrzReading {
   first: string | null
+  fallbackFirst: string | null
+  fallbackConfirmed: boolean
   second: string | null
   score: number
 }
@@ -163,7 +178,13 @@ function collectLines(text: string, reading: MrzReading): void {
   for (const line of normalizeOcrLines(text)) {
     const first = parseFirstLine(line)
     if (first) {
-      reading.first ??= first
+      if (first.standard) {
+        reading.first ??= first.mrzLine
+      } else if (reading.fallbackFirst === first.mrzLine) {
+        reading.fallbackConfirmed = true
+      } else {
+        reading.fallbackFirst ??= first.mrzLine
+      }
       continue
     }
     const second = parseSecondLine(line)
@@ -177,7 +198,8 @@ function collectLines(text: string, reading: MrzReading): void {
   }
 }
 
-const isComplete = (reading: MrzReading) => reading.first !== null && reading.score === 3
+const isComplete = (reading: MrzReading) =>
+  (reading.first !== null || reading.fallbackConfirmed) && reading.score === 3
 
 async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
   const source = await Jimp.read(image)
@@ -186,7 +208,13 @@ async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
   source.greyscale()
 
   return runOnWorker(async (worker) => {
-    const reading: MrzReading = { first: null, second: null, score: 0 }
+    const reading: MrzReading = {
+      first: null,
+      fallbackFirst: null,
+      fallbackConfirmed: false,
+      second: null,
+      score: 0,
+    }
     const deadline = Date.now() + OCR_TIME_BUDGET_MS
 
     await worker.setParameters({
@@ -323,10 +351,10 @@ function buildScanResult(result: ParseResult): PassportScanResult {
 }
 
 export async function scanPassportImage(image: Buffer): Promise<PassportScanResult | null> {
-  const { first, second } = await recognizeMrzLines(image)
+  const { first, fallbackFirst, second } = await recognizeMrzLines(image)
   if (!second) return null
 
-  const result = parseTd3([first ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
+  const result = parseTd3([first ?? fallbackFirst ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
   if (!result) return null
 
   const scan = buildScanResult(result)
