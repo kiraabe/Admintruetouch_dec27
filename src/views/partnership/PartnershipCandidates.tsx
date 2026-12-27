@@ -68,6 +68,8 @@ const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Mandarin', 'Arabic
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
 
+const SELECT_FILTER_KEYS: (keyof Candidate)[] = ['job_category', 'skill_level', 'gender', 'religion']
+
 const PartnershipCandidates = () => {
   const navigate = useNavigate()
   const user = useSessionUser((state) => state.user)
@@ -120,7 +122,10 @@ const PartnershipCandidates = () => {
           if (!value) return true
           const candidateValue = c[key as keyof Candidate]
           if (typeof candidateValue === 'string') {
-            return candidateValue.toLowerCase().includes(String(value).toLowerCase())
+            const search = String(value).toLowerCase()
+            return SELECT_FILTER_KEYS.includes(key as keyof Candidate)
+              ? candidateValue.toLowerCase() === search
+              : candidateValue.toLowerCase().includes(search)
           }
           return candidateValue === value
         })
@@ -444,6 +449,38 @@ const PartnershipCandidates = () => {
               {SKILL_LEVELS.map((level) => (
                 <option key={level} value={level}>
                   {level}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="min-w-[10rem] flex-1">
+            <label className="form-label">Gender</label>
+            <select
+              value={filters.gender || ''}
+              onChange={(e) => setFilters({ ...filters, gender: e.target.value })}
+              className="w-full h-10 px-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">All genders</option>
+              {GENDERS.map((gender) => (
+                <option key={gender} value={gender}>
+                  {gender}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="min-w-[10rem] flex-1">
+            <label className="form-label">Religion</label>
+            <select
+              value={filters.religion || ''}
+              onChange={(e) => setFilters({ ...filters, religion: e.target.value })}
+              className="w-full h-10 px-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">All religions</option>
+              {RELIGIONS.map((religion) => (
+                <option key={religion} value={religion}>
+                  {religion}
                 </option>
               ))}
             </select>
