@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import { getUserByEmail } from '../../db/queries/userQueries'
+import { getPartnershipById } from '../../db/queries/partnershipQueries'
 import { comparePasswords, generateToken } from '../../utils/auth'
 
 export async function signIn(req: Request, res: Response) {
@@ -25,6 +26,13 @@ export async function signIn(req: Request, res: Response) {
     }
 
     const role = user.authority === 'partnership' ? 'partnership' : 'admin'
+    if (role === 'partnership') {
+      const partnership = user.partnership_id ? await getPartnershipById(user.partnership_id) : null
+      if (partnership?.status !== 'active') {
+        return res.status(403).json({ message: 'Partnership is not active' })
+      }
+    }
+
     const token = generateToken(user.user_id || user.id.toString(), user.email, role, user.partnership_id)
 
     res.json({

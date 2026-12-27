@@ -4,6 +4,7 @@ import { signIn } from './signIn'
 import { signUp } from './signUp'
 import { authMiddleware } from '../../middleware/auth'
 import { validateSession } from '../../middleware/validateSession'
+import { getPartnershipById } from '../../db/queries/partnershipQueries'
 
 const router = express.Router()
 
@@ -21,8 +22,15 @@ router.get('/profile', authMiddleware, (req: any, res) => {
   })
 })
 
-router.post('/refresh', validateSession, (req: any, res) => {
+router.post('/refresh', validateSession, async (req: any, res) => {
   try {
+    if (req.user.partnership_user_id) {
+      const partnership = await getPartnershipById(req.user.partnership_user_id)
+      if (partnership?.status !== 'active') {
+        return res.status(403).json({ error: 'Partnership is not active' })
+      }
+    }
+
     const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'
     const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30m'
 
