@@ -3,9 +3,10 @@ import { useParams, useNavigate } from 'react-router'
 import Cookies from 'js-cookie'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
+import CandidateCvButtons from '@/components/shared/CandidateCvButtons'
 import Card from '@/components/ui/Card'
 import { notify } from '@/utils/notification'
-import { uploadCandidateProfilePicture, uploadCandidateCV } from '@/utils/fileServer'
+import { uploadCandidateProfilePicture } from '@/utils/fileServer'
 import { getCandidateProfilePictureUrl, getCandidateCVUrl } from '@/utils/imageUrl'
 
 interface Candidate {
@@ -30,7 +31,6 @@ interface Candidate {
   preferred_work_country: string | null
   city: string | null
   current_location: string | null
-  resume_url: string | null
   medical_status: string | null
   status: string | null
   profile_picture: string | null
@@ -119,8 +119,6 @@ const EditCandidate = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [profilePicturePreview, setProfilePicturePreview] = useState('')
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
-  const [resume, setResume] = useState<File | null>(null)
-  const [resumeUrl, setResumeUrl] = useState<string | null>(null)
   const [filteredLocations, setFilteredLocations] = useState<string[]>([])
   const [locationSuggestions, setLocationSuggestions] = useState<Array<{ display_name: string; place_id: number }>>([])
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false)
@@ -297,9 +295,6 @@ const EditCandidate = () => {
           loadStoredPassport(cand.candidate_id)
         }
 
-        if (cand.resume_url) {
-          setResumeUrl(cand.resume_url)
-        }
       } else {
         notify.error('Error', 'Candidate not found')
         navigate('/candidates')
@@ -590,23 +585,6 @@ const EditCandidate = () => {
     }
   }
 
-  const handleResumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        notify.error('Invalid File', 'Resume must be less than 10MB')
-        return
-      }
-      const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain']
-      if (!validTypes.includes(file.type)) {
-        notify.error('Invalid File', 'Please upload a PDF, DOC, DOCX, or TXT file')
-        return
-      }
-      setResume(file)
-      setResumeUrl(file.name)
-    }
-  }
-
   const handleCountryChange = (value: string) => {
     setFormData({ ...formData, country: value, city: '' })
     const countryCities: Record<string, string[]> = {
@@ -696,9 +674,6 @@ const EditCandidate = () => {
       newErrors.profile_picture = 'Profile picture is required'
     }
 
-    if (!resume && !resumeUrl) {
-      newErrors.resume = 'Resume is required'
-    }
 
     setFieldErrors(newErrors)
 
@@ -733,11 +708,6 @@ const EditCandidate = () => {
       if (profilePicture) {
         const uploadResult = await uploadCandidateProfilePicture(profilePicture)
         formDataToSend.append('profile_picture', uploadResult.filename)
-      }
-
-      if (resume) {
-        const uploadResult = await uploadCandidateCV(resume)
-        formDataToSend.append('resume_url', uploadResult.filename)
       }
 
       if (isNewCandidate) {
@@ -1410,85 +1380,18 @@ const EditCandidate = () => {
                     </div>
                   </Card>
 
-                  {/* Resume Section */}
-                  <Card className="card-border">
-                    <div className="card-body">
-                      <h4 className="mb-6 font-semibold">Resume *</h4>
-                      <div className="bg-gray-100 dark:bg-gray-700 rounded-lg text-center p-4">
-                        {resumeUrl ? (
-                          <div className="flex items-center justify-between p-3 bg-white dark:bg-gray-600 rounded mb-4 border border-primary/20">
-                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                              <svg className="w-5 h-5 text-primary flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M8 16.5a1 1 0 11-2 0 1 1 0 012 0zM15 7H4v2h11V7zM4 5h11V3H4v2zm11 8H4v2h11v-2z" />
-                              </svg>
-                              <a
-                                href="#"
-                                onClick={async (e) => {
-                                  e.preventDefault()
-                                  try {
-                                    const downloadUrl = `/uploads/candidates/cvs/${resumeUrl}`
-                                    const filename = resumeUrl.replace(/^\d+-/, '') || 'resume'
-                                    const link = document.createElement('a')
-                                    link.href = downloadUrl
-                                    link.download = filename
-                                    document.body.appendChild(link)
-                                    link.click()
-                                    document.body.removeChild(link)
-                                  } catch (error) {
-                                    notify.error('Error', 'Failed to download resume')
-                                  }
-                                }}
-                                className="text-sm text-primary hover:underline truncate cursor-pointer"
-                                title={resumeUrl.replace(/^\d+-/, '')}
-                              >
-                                {resumeUrl.replace(/^\d+-/, '')}
-                              </a>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResume(null)
-                                setResumeUrl(null)
-                              }}
-                              className="text-red-500 hover:text-red-700 flex-shrink-0 ml-2"
-                              title="Remove resume"
-                            >
-                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                              </svg>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="mb-4">
-                            <svg className="w-12 h-12 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">No resume uploaded</p>
-                          </div>
-                        )}
-                        <div className="upload">
-                          <input
-                            type="file"
-                            accept=".pdf,.doc,.docx,.txt"
-                            onChange={handleResumeChange}
-                            className="hidden"
-                            id="resumeInput"
-                          />
-                          <label htmlFor="resumeInput">
-                            <Button
-                              type="button"
-                              onClick={() => document.getElementById('resumeInput')?.click()}
-                            >
-                              Upload Resume
-                            </Button>
-                          </label>
-                        </div>
-                        {fieldErrors.resume && (
-                          <p className="text-red-600 dark:text-red-400 text-xs mt-2">{fieldErrors.resume}</p>
-                        )}
+                  {/* CV is generated from the saved candidate data */}
+                  {!isNewCandidate && candidate && (
+                    <Card className="card-border">
+                      <div className="card-body">
+                        <h4 className="mb-2 font-semibold">CV</h4>
+                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                          Generated from the saved details. Save your changes first to include them.
+                        </p>
+                        <CandidateCvButtons candidateId={candidate.candidate_id} candidateName={candidate.name} />
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  )}
 
                   {/* Account Settings */}
                   {!isNewCandidate && candidate && (
