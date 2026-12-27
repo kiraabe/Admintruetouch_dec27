@@ -8,6 +8,7 @@ import Dialog from '@/components/ui/Dialog'
 import Checkbox from '@/components/ui/Checkbox'
 import Pagination from '@/components/ui/Pagination'
 import { notify } from '@/utils/notification'
+import { toast } from 'sonner'
 import { getCandidateProfilePictureUrl } from '@/utils/imageUrl'
 import { parseSkillLevel } from '@/utils/skillLevel'
 
@@ -204,8 +205,8 @@ const Candidates = () => {
   const handleDelete = async (candidateId: string) => {
     if (!window.confirm('Are you sure you want to delete this candidate?')) return
 
+    const toastId = notify.loading('Deleting candidate...')
     try {
-      const toastId = notify.loading('Deleting candidate...')
       const response = await fetch(`/api/candidates/${candidateId}`, { method: 'DELETE' })
 
       if (!response.ok) {
@@ -221,6 +222,8 @@ const Candidates = () => {
       const errorMsg = error instanceof Error ? error.message : 'An unexpected error occurred'
       console.error('Error deleting candidate:', error)
       notify.error('Delete Error', errorMsg)
+    } finally {
+      toast.dismiss(toastId)
     }
   }
 

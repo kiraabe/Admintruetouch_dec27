@@ -249,8 +249,8 @@ const EditPartnership = () => {
   const handleDelete = async () => {
     if (!window.confirm('Are you sure you want to delete this partnership?')) return
 
+    const toastId = toast.loading('Deleting partnership...')
     try {
-      toast.loading('Deleting partnership...')
       const response = await fetch(`/api/partnerships/${partnership?.partner_id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(),
@@ -269,6 +269,8 @@ const EditPartnership = () => {
       const errorMsg = error instanceof Error ? error.message : 'An unexpected error occurred'
       console.error('Error deleting partnership:', error)
       toast.error(errorMsg)
+    } finally {
+      toast.dismiss(toastId)
     }
   }
 
