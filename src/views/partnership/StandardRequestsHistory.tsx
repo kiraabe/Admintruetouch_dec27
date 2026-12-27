@@ -252,9 +252,9 @@ const StandardRequestsHistory = () => {
             <table className="w-full text-sm border-collapse">
               <thead className="bg-gray-100 dark:bg-gray-700">
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold">Company</th>
-                  <th className="px-4 py-3 text-left font-semibold">Contact Person</th>
-                  <th className="px-4 py-3 text-left font-semibold">Position</th>
+                  <th className="px-4 py-3 text-left font-semibold">Work City</th>
+                  <th className="px-4 py-3 text-left font-semibold">Start Date</th>
+                  <th className="px-4 py-3 text-left font-semibold">Urgency</th>
                   <th className="px-4 py-3 text-left font-semibold">Employees</th>
                   <th className="px-4 py-3 text-left font-semibold">Status</th>
                   <th className="px-4 py-3 text-left font-semibold">Created</th>
@@ -264,9 +264,11 @@ const StandardRequestsHistory = () => {
               <tbody>
                 {paginatedRequests.map((request) => (
                   <tr key={request.request_id} className="border-b dark:border-gray-700">
-                    <td className="px-4 py-3 font-medium">{request.company_name}</td>
-                    <td className="px-4 py-3">{request.contact_person}</td>
-                    <td className="px-4 py-3">{request.position}</td>
+                    <td className="px-4 py-3">{request.work_city || 'N/A'}</td>
+                    <td className="px-4 py-3">
+                      {request.start_date ? new Date(request.start_date).toLocaleDateString() : 'N/A'}
+                    </td>
+                    <td className="px-4 py-3">{request.urgency || 'N/A'}</td>
                     <td className="px-4 py-3">{request.number_of_employees}</td>
                     <td className="px-4 py-3">
                       <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClass(request.status)}`}>
