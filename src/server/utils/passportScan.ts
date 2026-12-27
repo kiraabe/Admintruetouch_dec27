@@ -286,7 +286,7 @@ function toTitleCase(value: string): string {
 
 const unreadable = (reason: string): PassportScanField => ({ value: null, verified: false, reason })
 
-function buildScanResult(result: ParseResult): PassportScanResult {
+function buildScanResult(result: ParseResult, nationalityCode: string): PassportScanResult {
   const passportNumber: PassportScanField = isFieldValueValid(result, 'documentNumber', 'documentNumberCheckDigit')
     ? { value: result.fields.documentNumber!, verified: true }
     : unreadable('Passport number failed its check digit.')
@@ -313,8 +313,9 @@ function buildScanResult(result: ParseResult): PassportScanResult {
   })()
 
   const nationality: PassportScanField = (() => {
-    const code = result.fields.nationality
-    if (!isFieldValid(result, 'nationality') || !code) {
+    // Read from the MRZ text itself: the parser returns nothing for codes it does not know.
+    const code = nationalityCode.replace(/</g, '')
+    if (!/^[A-Z]{1,3}$/.test(code)) {
       return unreadable('Nationality could not be read from the passport.')
     }
     const country = ISO3_TO_COUNTRY[code]
@@ -357,7 +358,7 @@ export async function scanPassportImage(image: Buffer): Promise<PassportScanResu
   const result = parseTd3([first ?? fallbackFirst ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
   if (!result) return null
 
-  const scan = buildScanResult(result)
+  const scan = buildScanResult(result, second.slice(10, 13))
   // A result with no verified number or date is noise rather than a passport.
   const hasVerifiedData = [scan.passport_number, scan.date_of_birth, scan.passport_expiry_date].some(
     (field) => field.verified,
