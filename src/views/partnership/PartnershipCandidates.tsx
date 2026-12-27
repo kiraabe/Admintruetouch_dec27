@@ -644,9 +644,9 @@ const PartnershipCandidates = () => {
       </div>
 
       {/* Info Modal - Expanded Resume Style */}
-      <Dialog isOpen={showInfoModal} onClose={() => setShowInfoModal(false)}>
+      <Dialog isOpen={showInfoModal} onClose={() => setShowInfoModal(false)} width={1200} scrollable={false}>
         {selectedCandidate && (
-          <div className="space-y-6 max-h-[calc(90vh-100px)] overflow-y-auto w-full max-w-2xl">
+          <div className="space-y-6 max-h-[85vh] overflow-y-auto w-full">
             {/* Profile Header */}
             <div className="text-center border-b border-gray-200 dark:border-gray-700 pb-6">
               <div className="flex justify-center mb-4">
