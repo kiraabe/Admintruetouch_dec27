@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import Cookies from 'js-cookie'
+import CandidateCvButtons, { openCandidateCv } from '@/components/shared/CandidateCvButtons'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
@@ -886,30 +887,7 @@ const PartnershipCandidates = () => {
             {/* Action Buttons */}
             <div className="flex gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
               <Button onClick={() => setShowInfoModal(false)} className="flex-1">Close</Button>
-              {selectedCandidate.resume_url && (
-                <a
-                  href={`/uploads/candidates/cvs/${selectedCandidate.resume_url}`}
-                  download
-                  className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
-                >
-                  <svg
-                    stroke="currentColor"
-                    fill="none"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    height="1em"
-                    width="1em"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path d="M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4"></path>
-                    <path d="M12 13l0 9"></path>
-                    <path d="M9 19l3 3l3 -3"></path>
-                  </svg>
-                  Download Resume
-                </a>
-              )}
+              <CandidateCvButtons candidateId={selectedCandidate.candidate_id} candidateName={selectedCandidate.name} />
             </div>
           </div>
         )}
