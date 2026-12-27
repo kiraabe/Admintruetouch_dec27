@@ -26,9 +26,13 @@ interface Partnership {
   updated_at: string
 }
 
+const PARTNERSHIP_STATUSES = ['active', 'inactive', 'closed'] as const
+const PARTNERSHIP_TABS = ['all', ...PARTNERSHIP_STATUSES] as const
+
 const Partnership = () => {
   const navigate = useNavigate()
   const [partnerships, setPartnerships] = useState<Partnership[]>([])
+  const [activeTab, setActiveTab] = useState<(typeof PARTNERSHIP_TABS)[number]>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedPartnerships, setSelectedPartnerships] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -39,7 +43,7 @@ const Partnership = () => {
 
   useEffect(() => {
     fetchPartnerships(currentPage)
-  }, [currentPage])
+  }, [currentPage, activeTab])
 
   const getAuthHeaders = () => {
     const token = Cookies.get('token') || localStorage.getItem('token')
@@ -52,7 +56,8 @@ const Partnership = () => {
   const fetchPartnerships = async (page: number) => {
     try {
       setIsLoading(true)
-      const response = await fetch(`/api/partnerships?page=${page}&limit=${pageSize}`, {
+      const statusParam = activeTab === 'all' ? '' : `&status=${activeTab}`
+      const response = await fetch(`/api/partnerships?page=${page}&limit=${pageSize}${statusParam}`, {
         headers: getAuthHeaders(),
       })
 
@@ -116,6 +121,11 @@ const Partnership = () => {
     }
     setUpdatingStatus(false)
   }
+
+  const selectedRows = partnerships.filter((p) => selectedPartnerships.includes(p.partner_id))
+  const bulkStatusOptions = PARTNERSHIP_STATUSES.filter(
+    (status) => !(selectedRows.length > 0 && selectedRows.every((p) => p.status === status)),
+  )
 
   const getPartnershipLogoUrl = (logo: string | null) => {
     if (!logo) return ''
@@ -300,10 +310,30 @@ const Partnership = () => {
           </div>
         </div>
 
+        <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+          {PARTNERSHIP_TABS.map((tab) => (
+            <button
+              key={tab}
+              onClick={() => {
+                setSelectedPartnerships([])
+                setCurrentPage(1)
+                setActiveTab(tab)
+              }}
+              className={`px-4 py-2 font-medium transition-colors ${
+                activeTab === tab
+                  ? 'text-primary border-b-2 border-primary'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300'
+              }`}
+            >
+              <span className="capitalize">{tab}</span>
+            </button>
+          ))}
+        </div>
+
         {selectedPartnerships.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <span className="text-sm font-medium mr-2">{selectedPartnerships.length} selected</span>
-            {(['active', 'inactive', 'closed'] as const).map((status) => (
+            {bulkStatusOptions.map((status) => (
               <Button key={status} size="sm" disabled={updatingStatus} onClick={() => handleBulkStatusChange(status)}>
                 Set <span className="capitalize">{status}</span>
               </Button>
