@@ -1,4 +1,5 @@
 import Tesseract from 'tesseract.js'
+import { Jimp } from 'jimp'
 import { parse as parseMrz, type FieldName, type ParseResult } from 'mrz'
 
 export type PassportScanFieldName =
@@ -60,45 +61,160 @@ function runOnWorker<T>(task: (worker: Tesseract.Worker) => Promise<T>): Promise
   return run
 }
 
-function findTd3Lines(text: string): [string, string] | null {
-  const lines = text
-    .replace(/[«‹]/g, '<')
-    .split(/\r?\n/)
-    .map((line) => line.toUpperCase().replace(/[^A-Z0-9<]/g, ''))
+const OCR_TIME_BUDGET_MS = 45_000
+const ROTATIONS = [0, 90, 270, 180]
+// The MRZ sits at the bottom of the data page. The full frame covers photos with wide margins.
+const REGIONS = [
+  { top: 0.6, height: 0.4 },
+  { top: 0.4, height: 0.45 },
+  { top: 0, height: 1 },
+]
+const OCR_WIDTHS = [1600, 2200]
 
-  for (let i = 0; i < lines.length - 1; i++) {
-    const first = lines[i]
-    const second = lines[i + 1]
-    if (first.length === TD3_LINE_LENGTH && second.length === TD3_LINE_LENGTH && first.startsWith('P')) {
-      return [first, second]
-    }
+const DIGIT_LOOKALIKES: Record<string, string> = { O: '0', Q: '0', D: '0', I: '1', L: '1', Z: '2', S: '5', G: '6', B: '8' }
+const LETTER_LOOKALIKES: Record<string, string> = { '0': 'O', '1': 'I', '2': 'Z', '5': 'S', '6': 'G', '8': 'B' }
+
+const toDigits = (value: string) => value.replace(/[A-Z]/g, (c) => DIGIT_LOOKALIKES[c] ?? c)
+const toLetters = (value: string) => value.replace(/[0-9]/g, (c) => LETTER_LOOKALIKES[c] ?? c)
+
+function checkDigit(value: string): string {
+  const weights = [7, 3, 1]
+  let sum = 0
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i]
+    const n = c === '<' ? 0 : /[0-9]/.test(c) ? Number(c) : c.charCodeAt(0) - 55
+    sum += n * weights[i % 3]
   }
-  return null
+  return String(sum % 10)
 }
 
-function recognizeMrzLines(image: Buffer): Promise<[string, string] | null> {
-  return runOnWorker(async (worker) => {
-    await worker.setParameters({
-      tessedit_pageseg_mode: Tesseract.PSM.AUTO,
-      tessedit_char_whitelist: '',
-    })
-    const fullPage = await worker.recognize(image)
-    const fromFullPage = findTd3Lines(fullPage.data.text)
-    if (fromFullPage) return fromFullPage
+// OCR confuses O/0, I/1 and so on. Try those swaps until the check digit agrees.
+function repairDocumentNumber(raw: string, check: string): string {
+  if (checkDigit(raw) === check) return raw
+  const variants = [
+    raw.slice(0, 2) + toDigits(raw.slice(2)),
+    toLetters(raw.slice(0, 2)) + toDigits(raw.slice(2)),
+    toLetters(raw.slice(0, 1)) + toDigits(raw.slice(1)),
+    toDigits(raw),
+  ]
+  return variants.find((variant) => checkDigit(variant) === check) ?? raw
+}
 
-    try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        tessedit_char_whitelist: MRZ_CHARACTERS,
-      })
-      const mrzOnly = await worker.recognize(image)
-      return findTd3Lines(mrzOnly.data.text)
-    } finally {
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.AUTO,
-        tessedit_char_whitelist: '',
-      })
+// Second MRZ line: number(9) check nationality(3) birth(6) check sex expiry(6) check optional(15) check
+const SECOND_LINE =
+  /([A-Z0-9<]{9})([0-9OQDILZSGB])([A-Z0158<]{3})([0-9OQDILZSGB]{7})([MFX<])([0-9OQDILZSGB]{7})([A-Z0-9<]*)/
+
+function parseSecondLine(line: string): string | null {
+  const match = line.match(SECOND_LINE)
+  if (!match) return null
+  const [, rawNumber, rawNumberCheck, rawNationality, rawBirth, sex, rawExpiry, tail] = match
+
+  const numberCheck = toDigits(rawNumberCheck)
+  const number = repairDocumentNumber(rawNumber, numberCheck)
+  const birth = toDigits(rawBirth)
+  const expiry = toDigits(rawExpiry)
+  const optional = tail.slice(0, 16).padEnd(16, '<')
+
+  return `${number}${numberCheck}${toLetters(rawNationality)}${birth}${sex}${expiry}${optional}`.slice(0, TD3_LINE_LENGTH)
+}
+
+// First MRZ line: P, type, issuer(3), SURNAME<<GIVEN<NAMES, then "<" fillers.
+// OCR often reads the fillers as K, L, C, E or S, so everything after the names is discarded.
+function parseFirstLine(line: string): string | null {
+  const match = line.match(/P[A-Z<][A-Z<]{3}([A-Z<]+)/)
+  if (!match || !match[1].includes('<<')) return null
+
+  const [surname, ...rest] = match[1].split('<<')
+  const given = (rest[0] ?? '')
+    .replace(/[KLCES]{3,}.*$/, '')
+    .split('<')
+    .filter((part, index) => part.length > 1 && (index === 0 || !/^[KLCES]+$/.test(part)))
+    .join('<')
+  if (!surname.replace(/</g, '') || !given) return null
+
+  return `${line.slice(match.index!, match.index! + 5)}${surname}<<${given}`
+    .padEnd(TD3_LINE_LENGTH, '<')
+    .slice(0, TD3_LINE_LENGTH)
+}
+
+function normalizeOcrLines(text: string): string[] {
+  return text
+    .replace(/[«‹]/g, '<<')
+    .split(/\r?\n/)
+    .map((line) => line.toUpperCase().replace(/[^A-Z0-9<]/g, ''))
+    .filter((line) => line.length >= 10)
+}
+
+function countValidCheckDigits(line: string): number {
+  return [
+    [line.slice(0, 9), line[9]],
+    [line.slice(13, 19), line[19]],
+    [line.slice(21, 27), line[27]],
+  ].filter(([value, check]) => checkDigit(value) === check).length
+}
+
+interface MrzReading {
+  first: string | null
+  second: string | null
+  score: number
+}
+
+function collectLines(text: string, reading: MrzReading): void {
+  for (const line of normalizeOcrLines(text)) {
+    const first = parseFirstLine(line)
+    if (first) {
+      reading.first ??= first
+      continue
     }
+    const second = parseSecondLine(line)
+    if (second) {
+      const score = countValidCheckDigits(second)
+      if (score > reading.score) {
+        reading.second = second
+        reading.score = score
+      }
+    }
+  }
+}
+
+const isComplete = (reading: MrzReading) => reading.first !== null && reading.score === 3
+
+async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
+  const source = await Jimp.read(image)
+  const scale = Math.min(1, 2400 / Math.max(source.bitmap.width, source.bitmap.height))
+  if (scale < 1) source.scale(scale)
+  source.greyscale()
+
+  return runOnWorker(async (worker) => {
+    const reading: MrzReading = { first: null, second: null, score: 0 }
+    const deadline = Date.now() + OCR_TIME_BUDGET_MS
+
+    await worker.setParameters({
+      tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+      tessedit_char_whitelist: MRZ_CHARACTERS,
+    })
+
+    for (const rotation of ROTATIONS) {
+      const rotated = rotation ? source.clone().rotate(rotation) : source
+      const { width, height } = rotated.bitmap
+
+      for (const ocrWidth of OCR_WIDTHS) {
+        for (const region of REGIONS) {
+          const crop = rotated
+            .clone()
+            .crop({ x: 0, y: Math.floor(height * region.top), w: width, h: Math.floor(height * region.height) })
+          crop.resize({ w: ocrWidth }).normalize()
+
+          const result = await worker.recognize(await crop.getBuffer('image/png'))
+          collectLines(result.data.text, reading)
+          if (isComplete(reading) || Date.now() > deadline) return reading
+        }
+        // Nothing MRZ-like at this angle, so try the next rotation.
+        if (!reading.second) break
+      }
+      if (reading.second) break
+    }
+    return reading
   })
 }
 
@@ -143,14 +259,9 @@ function toTitleCase(value: string): string {
 const unreadable = (reason: string): PassportScanField => ({ value: null, verified: false, reason })
 
 function buildScanResult(result: ParseResult): PassportScanResult {
-  const compositeValid = isFieldValid(result, 'compositeCheckDigit')
-  const compositeFailure = 'MRZ checksum did not match. Check this field against the passport.'
-
-  const passportNumber: PassportScanField = !isFieldValueValid(result, 'documentNumber', 'documentNumberCheckDigit')
-    ? unreadable('Passport number failed its check digit.')
-    : !compositeValid
-      ? unreadable(compositeFailure)
-      : { value: result.fields.documentNumber!, verified: true }
+  const passportNumber: PassportScanField = isFieldValueValid(result, 'documentNumber', 'documentNumberCheckDigit')
+    ? { value: result.fields.documentNumber!, verified: true }
+    : unreadable('Passport number failed its check digit.')
 
   const dateField = (
     valueField: 'birthDate' | 'expirationDate',
@@ -161,7 +272,6 @@ function buildScanResult(result: ParseResult): PassportScanResult {
     if (!isFieldValueValid(result, valueField, checkField)) {
       return unreadable(`${label} failed its check digit.`)
     }
-    if (!compositeValid) return unreadable(compositeFailure)
     const iso = toIsoDate(result.fields[valueField]!, kind)
     return iso ? { value: iso, verified: true } : unreadable(`${label} is not a valid date.`)
   }
@@ -191,11 +301,14 @@ function buildScanResult(result: ParseResult): PassportScanResult {
     if (!isFieldValid(result, 'lastName') || !isFieldValid(result, 'firstName') || !lastName || !firstName) {
       return unreadable('Name could not be read from the passport.')
     }
+    // Names have no check digit in the MRZ, so they are always flagged for a visual check.
     const possiblyTruncated = lastName.length + firstName.length + 2 >= NAME_TRUNCATION_LENGTH
     return {
       value: toTitleCase(`${firstName} ${lastName}`),
-      verified: !possiblyTruncated,
-      reason: possiblyTruncated ? 'The name may be cut off in the MRZ. Check it against the passport.' : undefined,
+      verified: false,
+      reason: possiblyTruncated
+        ? 'The name may be cut off in the MRZ. Check it against the passport.'
+        : 'Check the spelling of the name against the passport.',
     }
   })()
 
@@ -210,9 +323,16 @@ function buildScanResult(result: ParseResult): PassportScanResult {
 }
 
 export async function scanPassportImage(image: Buffer): Promise<PassportScanResult | null> {
-  const lines = await recognizeMrzLines(image)
-  if (!lines) return null
-  const result = parseTd3(lines)
+  const { first, second } = await recognizeMrzLines(image)
+  if (!second) return null
+
+  const result = parseTd3([first ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
   if (!result) return null
-  return buildScanResult(result)
+
+  const scan = buildScanResult(result)
+  // A result with no verified number or date is noise rather than a passport.
+  const hasVerifiedData = [scan.passport_number, scan.date_of_birth, scan.passport_expiry_date].some(
+    (field) => field.verified,
+  )
+  return hasVerifiedData ? scan : null
 }
