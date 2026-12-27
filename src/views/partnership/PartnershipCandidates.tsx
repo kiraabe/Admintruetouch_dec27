@@ -440,135 +440,88 @@ const PartnershipCandidates = () => {
           </button>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead className="border-b border-gray-200 dark:border-gray-700">
-              <tr>
-                <th className="text-left py-3 px-4 w-12">
-                  <Checkbox
-                    checked={
-                      selectedCandidates.length === filteredCandidates.length &&
-                      filteredCandidates.length > 0
-                    }
-                    onChange={(checked) => handleSelectAll(checked as boolean)}
-                  />
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('name')}
+        {/* Grid */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <Checkbox
+              checked={selectedCandidates.length === filteredCandidates.filter((c) => c.status?.toLowerCase() === 'available').length &&
+                selectedCandidates.length > 0}
+              onChange={(checked) => handleSelectAll(checked as boolean)}
+            />
+            Select all available
+          </label>
+          <div className="flex items-center gap-2">
+            <select
+              value={sortColumn ?? ''}
+              onChange={(e) => {
+                setSortColumn(e.target.value)
+                setSortDirection('asc')
+              }}
+              className="h-10 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 text-sm"
+            >
+              <option value="">Sort by</option>
+              <option value="name">Name</option>
+              <option value="phone_number">Phone</option>
+              <option value="job_category">Job Category</option>
+              <option value="nationality">Nationality</option>
+              <option value="preferred_work_country">Preferred Work Country</option>
+              <option value="skill_level">Skill Level</option>
+              <option value="status">Status</option>
+            </select>
+            <button
+              onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+              className="h-10 rounded-lg border border-gray-300 dark:border-gray-700 px-3 text-sm hover:border-primary"
+              title="Toggle sort direction"
+            >
+              {sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-8 text-center text-gray-500">Loading...</div>
+        ) : filteredCandidates.length === 0 ? (
+          <div className="py-8 text-center text-gray-500">No candidates found</div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filteredCandidates.map((candidate) => {
+              const isAvailable = candidate.status?.toLowerCase() === 'available'
+              const isSelected = selectedCandidates.includes(candidate.candidate_id)
+              return (
+                <div
+                  key={candidate.candidate_id}
+                  onClick={() => isAvailable && handleSelectCandidate(candidate.candidate_id, !isSelected)}
+                  className={`flex flex-col gap-4 rounded-xl border p-4 transition-colors ${
+                    isAvailable ? 'cursor-pointer hover:border-primary' : ''
+                  } ${
+                    isSelected
+                      ? 'border-primary ring-2 ring-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-700'
+                  }`}
                 >
-                  <div className="flex items-center gap-2">
-                    Name
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                      {sortColumn === 'name' && sortDirection === 'asc' ? (
-                        <path d="M7 14l5-5 5 5z" />
-                      ) : sortColumn === 'name' && sortDirection === 'desc' ? (
-                        <path d="M7 10l5 5 5-5z" />
-                      ) : (
-                        <path d="M7 14l5-5 5 5z M7 10l5 5 5-5z" opacity="0.3" />
-                      )}
-                    </svg>
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('phone_number')}
-                >
-                  <div className="flex items-center gap-2">
-                    Phone
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('job_category')}
-                >
-                  <div className="flex items-center gap-2">
-                    Job Category
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('nationality')}
-                >
-                  <div className="flex items-center gap-2">
-                    Nationality
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('preferred_work_country')}
-                >
-                  <div className="flex items-center gap-2">
-                    Preferred Work Country
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('skill_level')}
-                >
-                  <div className="flex items-center gap-2">
-                    Skill Level
-                  </div>
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('status')}
-                >
-                  <div className="flex items-center gap-2">
-                    Status
-                  </div>
-                </th>
-                <th className="text-left py-3 px-4">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={10} className="text-center py-4">
-                    Loading...
-                  </td>
-                </tr>
-              ) : filteredCandidates.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="text-center py-4 text-gray-500">
-                    No candidates found
-                  </td>
-                </tr>
-              ) : (
-                filteredCandidates.map((candidate) => (
-                  <tr
-                    key={candidate.candidate_id}
-                    className="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  >
-                    <td className="py-3 px-4 w-12">
-                      <Checkbox
-                        checked={selectedCandidates.includes(candidate.candidate_id)}
-                        onChange={(checked) => handleSelectCandidate(candidate.candidate_id, checked as boolean)}
-                        disabled={candidate.status?.toLowerCase() !== 'available'}
-                      />
-                    </td>
-                    <td className="py-3 px-4 font-semibold">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={getCandidateProfilePictureUrl(candidate.candidate_id, candidate.profile_picture)}
-                          alt={candidate.name}
-                          className="w-10 h-10 rounded-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = '/img/placeholder-avatar.png'
-                          }}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={isSelected}
+                          onChange={(checked) => handleSelectCandidate(candidate.candidate_id, checked as boolean)}
+                          disabled={!isAvailable}
                         />
-                        <span>{candidate.name}</span>
                       </div>
-                    </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{candidate.phone_number || '-'}</td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
-                      {candidate.job_category || '-'}
-                    </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{candidate.nationality || '-'}</td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{candidate.preferred_work_country || '-'}</td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{parseSkillLevel(candidate.skill_level)}</td>
-                    <td className="py-3 px-4">
+                      <img
+                        src={getCandidateProfilePictureUrl(candidate.candidate_id, candidate.profile_picture)}
+                        alt={candidate.name}
+                        className="w-20 h-20 rounded-full object-cover shrink-0"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = '/img/placeholder-avatar.png'
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{candidate.name}</p>
+                        <p className="text-xs text-gray-500 truncate">{candidate.job_category || '-'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${
                         candidate.status === 'available'
                           ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
@@ -580,8 +533,6 @@ const PartnershipCandidates = () => {
                       }`}>
                         {candidate.status || 'Unknown'}
                       </span>
-                    </td>
-                    <td className="py-3 px-4">
                       <Dropdown
                         renderTitle={
                           <button className="inline-flex items-center justify-center px-2 py-1 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 rounded transition-colors" title="Actions">
@@ -649,13 +600,32 @@ const PartnershipCandidates = () => {
                           </a>
                         )}
                       </Dropdown>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-gray-500">Phone</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.phone_number || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-gray-500">Nationality</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.nationality || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-gray-500">Preferred Work Country</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.preferred_work_country || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-gray-500">Skill Level</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{parseSkillLevel(candidate.skill_level)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         {/* Results count and pagination */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
