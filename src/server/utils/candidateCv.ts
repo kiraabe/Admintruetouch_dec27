@@ -4,10 +4,12 @@ import PDFDocument from 'pdfkit'
 import { Jimp } from 'jimp'
 import type { Candidate } from '../db/queries/candidateQueries'
 import { parseSkillLevel } from '../../utils/skillLevel'
+import { CV_LOGO } from './cvLogo'
 
 const PAGE_WIDTH = 595.28
 const PAGE_HEIGHT = 841.89
-const HEADER_HEIGHT = 150
+const BRAND_HEIGHT = 76
+const HEADER_HEIGHT = BRAND_HEIGHT + 132
 const SIDEBAR_WIDTH = 188
 const PADDING = 26
 const BOTTOM_LIMIT = PAGE_HEIGHT - 40
@@ -15,6 +17,8 @@ const BOTTOM_LIMIT = PAGE_HEIGHT - 40
 const COLORS = {
   header: '#1f2a44',
   accent: '#2a85ff',
+  brandBlue: '#0b4ea2',
+  brandGreen: '#a9c23f',
   sidebar: '#f2f4f8',
   text: '#1f2937',
   muted: '#6b7280',
@@ -108,11 +112,19 @@ export async function generateCandidateCv(candidate: Candidate, photosDir: strin
   }
 
   // Header
-  doc.rect(0, 0, PAGE_WIDTH, HEADER_HEIGHT).fill(COLORS.header)
+  doc.image(CV_LOGO, PADDING - 4, 10, { height: 54 })
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .fillColor(COLORS.brandBlue)
+    .text('CURRICULUM VITAE', PAGE_WIDTH - PADDING - 200, 33, { width: 200, align: 'right', characterSpacing: 2 })
+  doc.rect(0, BRAND_HEIGHT - 4, SIDEBAR_WIDTH, 4).fill(COLORS.brandGreen)
+  doc.rect(SIDEBAR_WIDTH, BRAND_HEIGHT - 4, PAGE_WIDTH - SIDEBAR_WIDTH, 4).fill(COLORS.brandBlue)
+  doc.rect(0, BRAND_HEIGHT, PAGE_WIDTH, HEADER_HEIGHT - BRAND_HEIGHT).fill(COLORS.header)
   drawSidebarBackground(HEADER_HEIGHT)
 
   const photoCenterX = SIDEBAR_WIDTH / 2
-  const photoCenterY = HEADER_HEIGHT / 2
+  const photoCenterY = BRAND_HEIGHT + (HEADER_HEIGHT - BRAND_HEIGHT) / 2
   const radius = 50
   if (photo) {
     doc.save()
