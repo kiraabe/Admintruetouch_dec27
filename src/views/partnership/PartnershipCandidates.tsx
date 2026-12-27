@@ -487,15 +487,6 @@ const PartnershipCandidates = () => {
           </div>
 
           <div className="min-w-[10rem] flex-1">
-            <label className="form-label">Nationality</label>
-            <Input
-              placeholder="Filter by nationality"
-              value={filters.nationality || ''}
-              onChange={(e) => setFilters({ ...filters, nationality: e.target.value })}
-            />
-          </div>
-
-          <div className="min-w-[10rem] flex-1">
             <label className="form-label">Preferred Work Country</label>
             <Input
               placeholder="Filter by preferred work country"
