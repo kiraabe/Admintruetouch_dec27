@@ -44,6 +44,7 @@ const SpecialRequest = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [showFilterModal, setShowFilterModal] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [selectedRequest, setSelectedRequest] = useState<SpecialRequest | null>(null)
   const [loading, setLoading] = useState(false)
   const [filters, setFilters] = useState<Partial<SpecialRequest>>({})
   const [sortColumn, setSortColumn] = useState<string | null>(null)
@@ -463,9 +464,10 @@ const SpecialRequest = () => {
                 filteredRequests.map((request) => (
                   <tr
                     key={request.request_id}
-                    className="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    onClick={() => setSelectedRequest(request)}
+                    className="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
                   >
-                    <td className="py-3 px-4 w-12">
+                    <td className="py-3 px-4 w-12" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         checked={selectedRequests.includes(request.request_id)}
                         onChange={(checked) => handleSelectRequest(request.request_id, checked as boolean)}
@@ -549,6 +551,83 @@ const SpecialRequest = () => {
             </Button>
           </div>
         </div>
+      </Dialog>
+
+      {/* Detail Modal */}
+      <Dialog isOpen={selectedRequest !== null} onClose={() => setSelectedRequest(null)} width={700}>
+        {selectedRequest && (
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-lg font-bold">{selectedRequest.company_name}</h2>
+              <p className="text-sm text-gray-500">{selectedRequest.position}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Type</label>
+                <p>{selectedRequest.request_type}</p>
+              </div>
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Positions</label>
+                <p>{selectedRequest.number_of_employees}</p>
+              </div>
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Status</label>
+                <p>
+                  <Tag className={getStatusColor(selectedRequest.status)}>{selectedRequest.status}</Tag>
+                </p>
+              </div>
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Start Date</label>
+                <p>{selectedRequest.start_date ? new Date(selectedRequest.start_date).toLocaleDateString() : 'N/A'}</p>
+              </div>
+              {selectedRequest.budget && (
+                <div>
+                  <label className="font-semibold text-gray-600 dark:text-gray-400">Budget</label>
+                  <p>{selectedRequest.budget}</p>
+                </div>
+              )}
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Requested Date</label>
+                <p>{new Date(selectedRequest.created_at).toLocaleDateString()}</p>
+              </div>
+            </div>
+
+            {selectedRequest.description && (
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Description</label>
+                <p className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm whitespace-pre-wrap">{selectedRequest.description}</p>
+              </div>
+            )}
+
+            {selectedRequest.requirements && (
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400">Requirements</label>
+                <p className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm whitespace-pre-wrap">{selectedRequest.requirements}</p>
+              </div>
+            )}
+
+            {selectedRequest.candidates_data && selectedRequest.candidates_data.length > 0 && (
+              <div>
+                <label className="font-semibold text-gray-600 dark:text-gray-400 mb-2 block">Candidates ({selectedRequest.candidates_data.length})</label>
+                <div className="space-y-2">
+                  {selectedRequest.candidates_data.map((candidate) => (
+                    <div key={candidate.candidate_id} className="p-2 bg-gray-50 dark:bg-gray-800 rounded">
+                      <p className="font-medium">{candidate.name}</p>
+                      {candidate.job_category && (
+                        <p className="text-xs text-gray-600 dark:text-gray-400">{candidate.job_category}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <Button onClick={() => setSelectedRequest(null)}>Close</Button>
+            </div>
+          </div>
+        )}
       </Dialog>
 
       {/* Add Request Modal */}
