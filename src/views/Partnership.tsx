@@ -34,6 +34,7 @@ const Partnership = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPartnerships, setTotalPartnerships] = useState(0)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const pageSize = 10
 
   useEffect(() => {
@@ -88,6 +89,32 @@ const Partnership = () => {
     } else {
       setSelectedPartnerships(selectedPartnerships.filter((id) => id !== partnerId))
     }
+  }
+
+  const handleBulkStatusChange = async (status: Partnership['status']) => {
+    if (!selectedPartnerships.length || updatingStatus) return
+    setUpdatingStatus(true)
+    const results = await Promise.allSettled(
+      selectedPartnerships.map(async (partnerId) => {
+        const response = await fetch(`/api/partnerships/${partnerId}`, {
+          method: 'PUT',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ status }),
+        })
+        if (!response.ok) throw new Error('Failed to update partnership')
+      }),
+    )
+    const failedIds = selectedPartnerships.filter((_, index) => results[index].status === 'rejected')
+    const updated = selectedPartnerships.length - failedIds.length
+    setSelectedPartnerships(failedIds)
+    if (updated > 0) {
+      toast.success(`${updated} partnership${updated === 1 ? '' : 's'} set to ${status}`)
+      await fetchPartnerships(currentPage)
+    }
+    if (failedIds.length > 0) {
+      toast.error(`${failedIds.length} partnership${failedIds.length === 1 ? '' : 's'} could not be updated`)
+    }
+    setUpdatingStatus(false)
   }
 
   const getPartnershipLogoUrl = (logo: string | null) => {
@@ -272,6 +299,17 @@ const Partnership = () => {
             </div>
           </div>
         </div>
+
+        {selectedPartnerships.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            <span className="text-sm font-medium mr-2">{selectedPartnerships.length} selected</span>
+            {(['active', 'inactive', 'closed'] as const).map((status) => (
+              <Button key={status} size="sm" disabled={updatingStatus} onClick={() => handleBulkStatusChange(status)}>
+                Set <span className="capitalize">{status}</span>
+              </Button>
+            ))}
+          </div>
+        )}
 
         {/* Table */}
         {isLoading ? (
