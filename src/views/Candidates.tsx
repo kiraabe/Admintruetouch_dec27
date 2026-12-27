@@ -34,7 +34,6 @@ interface Candidate {
   city: string | null
   current_location: string | null
   profile_picture: string | null
-  resume_url: string | null
   medical_status: string | null
   status: string | null
   created_at: Date
