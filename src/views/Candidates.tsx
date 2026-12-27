@@ -65,7 +65,7 @@ const RELIGIONS = ['Christianity', 'Islam', 'Hinduism', 'Buddhism', 'Judaism', '
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Mandarin', 'Arabic', 'Portuguese', 'Russian', 'Japanese', 'Hindi']
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
-const CANDIDATE_STATUSES = ['available', 'processing', 'employee'] as const
+const CANDIDATE_STATUSES = ['available', 'processing', 'employee', 'unavailable'] as const
 type CandidateStatus = typeof CANDIDATE_STATUSES[number]
 
 const Candidates = () => {
@@ -434,14 +434,12 @@ const Candidates = () => {
           </button>
         </div>
 
-        {selectedCandidates.length > 0 && (
+        {activeTab === 'available' && selectedCandidates.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <span className="text-sm font-medium mr-2">{selectedCandidates.length} selected</span>
-            {CANDIDATE_STATUSES.filter((status) => status !== activeTab).map((status) => (
-              <Button key={status} size="sm" disabled={updatingStatus} onClick={() => handleStatusChange(status)}>
-                Move to <span className="capitalize">{status}</span>
-              </Button>
-            ))}
+            <Button size="sm" disabled={updatingStatus} onClick={() => handleStatusChange('unavailable')}>
+              Move to <span className="capitalize">unavailable</span>
+            </Button>
           </div>
         )}
 
