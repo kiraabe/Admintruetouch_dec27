@@ -559,78 +559,76 @@ const SpecialRequest = () => {
         onClose={() => setSelectedRequest(null)}
         width={1600}
         scrollable={false}
+        closable={false}
         className="w-screen! h-screen! max-w-none! top-0! left-0! transform-none! rounded-none!"
       >
         {selectedRequest && (
-          <div className="h-screen overflow-y-auto p-6 md:p-10 max-w-5xl mx-auto space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold">{selectedRequest.company_name}</h2>
-              <p className="text-base text-gray-500">{selectedRequest.position}</p>
+          <div className="flex flex-col h-screen">
+            <div className="flex items-start justify-between gap-4 px-6 md:px-10 py-6 border-b border-gray-200 dark:border-gray-700">
+              <div className="min-w-0">
+                <h2 className="text-2xl font-bold truncate">{selectedRequest.company_name}</h2>
+                <p className="text-base text-gray-500 mt-1">{selectedRequest.position}</p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Tag className={getStatusColor(selectedRequest.status)}>{selectedRequest.status}</Tag>
+                <Button onClick={() => setSelectedRequest(null)}>Close</Button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Type</label>
-                <p>{selectedRequest.request_type}</p>
-              </div>
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Positions</label>
-                <p>{selectedRequest.number_of_employees}</p>
-              </div>
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Status</label>
-                <p>
-                  <Tag className={getStatusColor(selectedRequest.status)}>{selectedRequest.status}</Tag>
-                </p>
-              </div>
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Start Date</label>
-                <p>{selectedRequest.start_date ? new Date(selectedRequest.start_date).toLocaleDateString() : 'N/A'}</p>
-              </div>
-              {selectedRequest.budget && (
-                <div>
-                  <label className="font-semibold text-gray-600 dark:text-gray-400">Budget</label>
-                  <p>{selectedRequest.budget}</p>
+            <div className="flex-1 overflow-y-auto px-6 md:px-10 py-8">
+              <div className="max-w-6xl mx-auto space-y-8">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  {([
+                    ['Request Type', selectedRequest.request_type],
+                    ['Positions', String(selectedRequest.number_of_employees)],
+                    ['Start Date', selectedRequest.start_date ? new Date(selectedRequest.start_date).toLocaleDateString() : 'N/A'],
+                    ['Requested Date', new Date(selectedRequest.created_at).toLocaleDateString()],
+                    ['Budget', selectedRequest.budget],
+                  ] as [string, string | undefined][])
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                        <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
+                        <p className="mt-2 text-lg font-semibold">{value}</p>
+                      </div>
+                    ))}
                 </div>
-              )}
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Requested Date</label>
-                <p>{new Date(selectedRequest.created_at).toLocaleDateString()}</p>
-              </div>
-            </div>
 
-            {selectedRequest.description && (
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Description</label>
-                <p className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm whitespace-pre-wrap">{selectedRequest.description}</p>
-              </div>
-            )}
+                {(selectedRequest.description || selectedRequest.requirements) && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {selectedRequest.description && (
+                      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-5">
+                        <p className="text-xs uppercase tracking-wide text-gray-500 mb-3">Description</p>
+                        <p className="text-base whitespace-pre-wrap">{selectedRequest.description}</p>
+                      </div>
+                    )}
+                    {selectedRequest.requirements && (
+                      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-5">
+                        <p className="text-xs uppercase tracking-wide text-gray-500 mb-3">Requirements</p>
+                        <p className="text-base whitespace-pre-wrap">{selectedRequest.requirements}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-            {selectedRequest.requirements && (
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400">Requirements</label>
-                <p className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm whitespace-pre-wrap">{selectedRequest.requirements}</p>
-              </div>
-            )}
-
-            {selectedRequest.candidates_data && selectedRequest.candidates_data.length > 0 && (
-              <div>
-                <label className="font-semibold text-gray-600 dark:text-gray-400 mb-2 block">Candidates ({selectedRequest.candidates_data.length})</label>
-                <div className="space-y-2">
-                  {selectedRequest.candidates_data.map((candidate) => (
-                    <div key={candidate.candidate_id} className="p-2 bg-gray-50 dark:bg-gray-800 rounded">
-                      <p className="font-medium">{candidate.name}</p>
-                      {candidate.job_category && (
-                        <p className="text-xs text-gray-600 dark:text-gray-400">{candidate.job_category}</p>
-                      )}
+                {selectedRequest.candidates_data && selectedRequest.candidates_data.length > 0 && (
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-gray-500 mb-3">
+                      Candidates ({selectedRequest.candidates_data.length})
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {selectedRequest.candidates_data.map((candidate) => (
+                        <div key={candidate.candidate_id} className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                          <p className="font-semibold">{candidate.name}</p>
+                          {candidate.job_category && (
+                            <p className="text-sm text-gray-500 mt-1">{candidate.job_category}</p>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
               </div>
-            )}
-
-            <div className="flex gap-2 pt-2">
-              <Button onClick={() => setSelectedRequest(null)}>Close</Button>
             </div>
           </div>
         )}
