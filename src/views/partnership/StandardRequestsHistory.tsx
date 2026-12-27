@@ -151,17 +151,17 @@ const StandardRequestsHistory = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              ['Company', selectedRequest.company_name],
-              ['Contact Person', selectedRequest.contact_person],
-              ['Email', selectedRequest.email],
-              ['Phone', selectedRequest.phone_number || 'N/A'],
+            {([
               ['Position', selectedRequest.position],
               ['Employees', String(selectedRequest.number_of_employees)],
-              ['Location', selectedRequest.location || 'N/A'],
+              ['Location', selectedRequest.location],
+              ['Work City', selectedRequest.work_city],
+              ['Start Date', selectedRequest.start_date ? new Date(selectedRequest.start_date).toLocaleDateString() : undefined],
               ['Requested Date', new Date(selectedRequest.created_at).toLocaleDateString()],
-              ['Start Date', selectedRequest.start_date ? new Date(selectedRequest.start_date).toLocaleDateString() : 'N/A'],
-            ].map(([label, value]) => (
+              ['Salary Range', selectedRequest.salary_range],
+              ['Required Skills', selectedRequest.required_skills],
+              ['Urgency', selectedRequest.urgency],
+            ].filter(([, value]) => value) as [string, string][]).map(([label, value]) => (
               <div key={label} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
                 <label className="font-semibold text-gray-600 dark:text-gray-400">{label}</label>
                 <p className="mt-1">{value}</p>
