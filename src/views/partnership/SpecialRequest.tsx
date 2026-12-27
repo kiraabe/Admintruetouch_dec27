@@ -554,15 +554,21 @@ const SpecialRequest = () => {
       </Dialog>
 
       {/* Detail Modal */}
-      <Dialog isOpen={selectedRequest !== null} onClose={() => setSelectedRequest(null)} width={700}>
+      <Dialog
+        isOpen={selectedRequest !== null}
+        onClose={() => setSelectedRequest(null)}
+        width={1600}
+        scrollable={false}
+        className="w-screen! h-screen! max-w-none! top-0! left-0! transform-none! rounded-none!"
+      >
         {selectedRequest && (
-          <div className="space-y-5">
+          <div className="h-screen overflow-y-auto p-6 md:p-10 max-w-5xl mx-auto space-y-6">
             <div>
-              <h2 className="text-lg font-bold">{selectedRequest.company_name}</h2>
-              <p className="text-sm text-gray-500">{selectedRequest.position}</p>
+              <h2 className="text-2xl font-bold">{selectedRequest.company_name}</h2>
+              <p className="text-base text-gray-500">{selectedRequest.position}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
                 <label className="font-semibold text-gray-600 dark:text-gray-400">Type</label>
                 <p>{selectedRequest.request_type}</p>
