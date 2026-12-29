@@ -6,7 +6,6 @@ import Input from '@/components/ui/Input'
 import CandidateCvButtons from '@/components/shared/CandidateCvButtons'
 import Card from '@/components/ui/Card'
 import { notify } from '@/utils/notification'
-import { uploadCandidateProfilePicture } from '@/utils/fileServer'
 import { getCandidateProfilePictureUrl, getCandidateCVUrl } from '@/utils/imageUrl'
 
 interface Candidate {
@@ -156,6 +155,51 @@ const readFileAsDataUrl = (file: Blob): Promise<string> =>
     reader.readAsDataURL(file)
   })
 
+// Generous, because a 20MB intro video takes minutes on a slow connection.
+const SAVE_TIMEOUT_MS = 5 * 60 * 1000
+
+async function saveCandidate(url: string, method: 'POST' | 'PUT', body: FormData, fallbackError: string) {
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+      body,
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    })
+    // A proxy or crashed server can answer with HTML instead of JSON
+    const data = await response.json().catch(() => ({}))
+    if (response.status === 401) throw new Error('Your session has expired. Please sign in again.')
+    if (!response.ok) throw new Error(data.error || `${fallbackError} (error ${response.status})`)
+    return data
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new Error('The server took too long to answer. Check the candidate list before trying again.')
+    }
+    throw error
+  }
+}
+
+// Large phone photos are slow to upload. The stored photo is resized before sending.
+const shrinkImage = async (file: File, maxSide: number): Promise<File> => {
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = maxSide / Math.max(bitmap.width, bitmap.height)
+    if (scale >= 1) return file
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const context = canvas.getContext('2d')!
+    // JPEG has no transparency, so transparent areas would otherwise turn black
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+    return blob ? new File([blob], 'image.jpg', { type: 'image/jpeg' }) : file
+  } catch {
+    return file
+  }
+}
+
 const EditCandidate = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -166,6 +210,8 @@ const EditCandidate = () => {
   const [profilePicturePreview, setProfilePicturePreview] = useState('')
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [filteredLocations, setFilteredLocations] = useState<string[]>([])
   const [locationSuggestions, setLocationSuggestions] = useState<Array<{ display_name: string; place_id: number }>>([])
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false)
@@ -729,6 +775,7 @@ const EditCandidate = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (savingRef.current) return
     if (scanningPassport) {
       notify.error('Please wait', 'The passport is still being read')
       return
@@ -861,57 +908,38 @@ const EditCandidate = () => {
         formDataToSend.append('passport_removed', 'true')
       }
 
+      // Sent with the candidate in one request, instead of a separate upload first
+      savingRef.current = true
+      setSaving(true)
       if (profilePicture) {
-        const uploadResult = await uploadCandidateProfilePicture(profilePicture)
-        formDataToSend.append('profile_picture', uploadResult.filename)
+        formDataToSend.append('profilePicture', await shrinkImage(profilePicture, 1200))
       }
 
       if (introVideoFile) {
         formDataToSend.append('introVideo', introVideoFile)
       }
 
-      if (isNewCandidate) {
-        notify.promise(
-          fetch('/api/candidates', {
-            method: 'POST',
-            body: formDataToSend,
-          }).then(async (response) => {
-            const data = await response.json()
-            if (response.ok) {
-              setTimeout(() => navigate('/candidates'), 500)
-              return data
-            } else {
-              throw new Error(data.error || 'Failed to create candidate')
-            }
-          }),
-          {
-            loading: 'Creating candidate...',
-            success: 'Candidate created successfully',
-            error: (err) => `${err.message}`,
-          },
-        )
-      } else {
-        notify.promise(
-          fetch(`/api/candidates/${candidate?.candidate_id}`, {
-            method: 'PUT',
-            body: formDataToSend,
-          }).then(async (response) => {
-            const data = await response.json()
-            if (response.ok) {
-              setTimeout(() => navigate('/candidates'), 500)
-              return data
-            } else {
-              throw new Error(data.error || 'Failed to update candidate')
-            }
-          }),
-          {
-            loading: 'Updating candidate...',
-            success: 'Candidate updated successfully',
-            error: (err) => `${err.message}`,
-          },
-        )
-      }
+      const request = isNewCandidate
+        ? saveCandidate('/api/candidates', 'POST', formDataToSend, 'Failed to create candidate')
+        : saveCandidate(`/api/candidates/${candidate?.candidate_id}`, 'PUT', formDataToSend, 'Failed to update candidate')
+
+      notify.promise(request, {
+        loading: isNewCandidate ? 'Creating candidate...' : 'Updating candidate...',
+        success: isNewCandidate ? 'Candidate created successfully' : 'Candidate updated successfully',
+        error: (err) => `${err.message}`,
+      })
+
+      request.then(
+        // Stays locked until the page changes, so a second click cannot create a duplicate
+        () => setTimeout(() => navigate('/candidates'), 500),
+        () => {
+          savingRef.current = false
+          setSaving(false)
+        },
+      )
     } catch (error) {
+      savingRef.current = false
+      setSaving(false)
       const errorMsg = error instanceof Error ? error.message : 'An unexpected error occurred'
       console.error('Error saving candidate:', error)
       notify.error('Error', errorMsg)
@@ -1907,7 +1935,7 @@ const EditCandidate = () => {
                         </span>
                       </Button>
                     )}
-                    <Button type="submit" disabled={scanningPassport}>{isNewCandidate ? 'Create' : 'Save'}</Button>
+                    <Button type="submit" loading={saving} disabled={scanningPassport || saving}>{isNewCandidate ? 'Create' : 'Save'}</Button>
                   </div>
                 </div>
               </div>

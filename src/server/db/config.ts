@@ -9,6 +9,10 @@ if (!process.env.DATABASE_URL) {
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
+  // Without these, a sleeping or dropped database connection leaves requests waiting forever
+  connectionTimeoutMillis: 15_000,
+  query_timeout: 30_000,
+  keepAlive: true,
 })
 
 pool.on('error', (err) => {
