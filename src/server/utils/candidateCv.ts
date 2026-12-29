@@ -257,7 +257,14 @@ export async function generateCandidateCv(candidate: Candidate, photosDir: strin
       ['Marital status', clean(candidate.marital_status)],
       ['Religion', clean(candidate.religion)],
       ['Passport number', clean(candidate.passport_number)],
+      ['Passport issue', formatDate(candidate.passport_issue_date)],
       ['Passport expiry', formatDate(candidate.passport_expiry_date)],
+      ['Weight (kg)', clean(candidate.weight)],
+      ['Height (cm)', clean(candidate.height)],
+      [
+        'Monthly salary',
+        candidate.monthly_salary ? `${candidate.monthly_salary} ${clean(candidate.monthly_salary_currency || 'ETB')}` : '',
+      ],
     ] as [string, string][]
   ).filter(([, value]) => value)
   if (personal.length) {
@@ -278,6 +285,33 @@ export async function generateCandidateCv(candidate: Candidate, photosDir: strin
       main.write(value)
       main.space()
     })
+
+  const experienceEntries = (candidate.experience_entries ?? []).map((entry, index) => [
+    `Experience ${index + 1}`,
+    `${clean(entry.country)}, ${entry.years} year(s)`,
+  ])
+  const experience: [string, string][] = (
+    [['Experience', clean(candidate.experience)], ...experienceEntries] as [string, string][]
+  ).filter(([, value]) => value)
+  if (experience.length) {
+    main.heading('Experience')
+    main.grid(experience)
+    main.space()
+  }
+
+  const contracted: [string, string][] = (
+    [
+      ['Full name', clean(candidate.contracted_person_name)],
+      ['Title', clean(candidate.contracted_person_title)],
+      ['Address', clean(candidate.contracted_person_address)],
+      ['Phone No', clean(candidate.contracted_person_phone)],
+    ] as [string, string][]
+  ).filter(([, value]) => value)
+  if (contracted.length) {
+    main.heading('Person contracted at the time of the accident')
+    main.grid(contracted)
+    main.space()
+  }
 
   doc.end()
   return finished

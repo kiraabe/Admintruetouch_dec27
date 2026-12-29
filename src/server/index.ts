@@ -649,6 +649,9 @@ async function startServer() {
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS preferred_work_country VARCHAR(255)`,
         )
         await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS passport_issue_date DATE`,
+        )
+        await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS passport_expiry_date DATE`,
         )
         await pool.query(
@@ -656,6 +659,12 @@ async function startServer() {
         )
         await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS weight NUMERIC(5,1)`,
+        )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS monthly_salary NUMERIC(10,2)`,
+        )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS monthly_salary_currency VARCHAR(3)`,
         )
         await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS height NUMERIC(5,1)`,
@@ -667,8 +676,22 @@ async function startServer() {
             ADD COLUMN IF NOT EXISTS contracted_person_address VARCHAR(255),
             ADD COLUMN IF NOT EXISTS contracted_person_phone VARCHAR(255),
             ADD COLUMN IF NOT EXISTS experience VARCHAR(50),
+            ADD COLUMN IF NOT EXISTS experience_entries JSONB
+        `)
+
+        await pool.query(`
+            ALTER TABLE candidates
             ADD COLUMN IF NOT EXISTS experience_country VARCHAR(255),
             ADD COLUMN IF NOT EXISTS experience_years INTEGER
+        `)
+        await pool.query(`
+            UPDATE candidates
+            SET experience_entries = jsonb_build_array(
+                jsonb_build_object('country', experience_country, 'years', experience_years)
+            )
+            WHERE experience_entries IS NULL
+              AND experience_country IS NOT NULL
+              AND experience_years IS NOT NULL
         `)
 
         try {

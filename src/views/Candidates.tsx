@@ -38,6 +38,16 @@ interface Candidate {
   status: string | null
   created_at: Date
   updated_at: Date
+  weight: string | null
+  height: string | null
+  monthly_salary: string | null
+  monthly_salary_currency: string | null
+  experience: string | null
+  experience_entries: { country: string; years: number }[] | null
+  contracted_person_name: string | null
+  contracted_person_title: string | null
+  contracted_person_address: string | null
+  contracted_person_phone: string | null
   employed_by?: string | null
 }
 
@@ -61,7 +71,7 @@ const EDUCATION_LEVELS = ['Primary', 'Secondary', 'Diploma', 'Bachelor', 'Master
 const SKILL_LEVELS = ['Entry', 'Intermediate', 'Advanced', 'Expert']
 const GENDERS = ['Male', 'Female', 'Other']
 const MARITAL_STATUS = ['Single', 'Married', 'Divorced', 'Widowed']
-const RELIGIONS = ['Christianity', 'Islam', 'Hinduism', 'Buddhism', 'Judaism', 'Sikhism', 'Atheism', 'Agnosticism', 'Other']
+const RELIGIONS = ['Christian', 'Muslim', 'Hinduism', 'Buddhism', 'Judaism', 'Sikhism', 'Atheism', 'Agnosticism', 'Other']
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Mandarin', 'Arabic', 'Portuguese', 'Russian', 'Japanese', 'Hindi']
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
@@ -77,7 +87,7 @@ const Candidates = () => {
   const [showFilterModal, setShowFilterModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
-  const [filters, setFilters] = useState<Partial<Candidate>>({})
+  const [filters, setFilters] = useState<Partial<Candidate> & { experience_country?: string }>({})
   const [activeTab, setActiveTab] = useState<CandidateStatus>('available')
   const [sortColumn, setSortColumn] = useState<string | null>(null)
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
@@ -119,6 +129,10 @@ const Candidates = () => {
       filtered = filtered.filter((c) => {
         return Object.entries(filters).every(([key, value]) => {
           if (!value) return true
+          if (key === 'experience_country') {
+            const search = String(value).toLowerCase()
+            return (c.experience_entries ?? []).some((entry) => entry.country.toLowerCase().includes(search))
+          }
           const candidateValue = c[key as keyof Candidate]
           if (typeof candidateValue === 'string') {
             return candidateValue.toLowerCase().includes(String(value).toLowerCase())
@@ -802,6 +816,28 @@ const Candidates = () => {
               placeholder="Filter by preferred work country"
               value={filters.preferred_work_country || ''}
               onChange={(e) => setFilters({ ...filters, preferred_work_country: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Experience</label>
+            <select
+              value={filters.experience || ''}
+              onChange={(e) => setFilters({ ...filters, experience: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">All</option>
+              <option value="With experience">With experience</option>
+              <option value="No experience">No experience</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label">Experience Country</label>
+            <Input
+              placeholder="Filter by experience country"
+              value={filters.experience_country || ''}
+              onChange={(e) => setFilters({ ...filters, experience_country: e.target.value })}
             />
           </div>
 

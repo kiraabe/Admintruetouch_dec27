@@ -6,6 +6,7 @@ export interface Candidate {
   candidate_id: string
   name: string
   passport_number: string | null
+  passport_issue_date: string | null
   passport_expiry_date: string | null
   passport_image: string | null
   phone_number: string | null
@@ -29,13 +30,14 @@ export interface Candidate {
   medical_status: string | null
   weight: string | null
   height: string | null
+  monthly_salary: string | null
+  monthly_salary_currency: string | null
   contracted_person_name: string | null
   contracted_person_title: string | null
   contracted_person_address: string | null
   contracted_person_phone: string | null
   experience: string | null
-  experience_country: string | null
-  experience_years: number | null
+  experience_entries: { country: string; years: number }[] | null
   status: string | null
   created_at: Date
   updated_at: Date

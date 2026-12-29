@@ -38,6 +38,16 @@ interface Candidate {
   current_location: string | null
   profile_picture: string | null
   medical_status: string | null
+  weight: string | null
+  height: string | null
+  monthly_salary: string | null
+  monthly_salary_currency: string | null
+  experience: string | null
+  experience_entries: { country: string; years: number }[] | null
+  contracted_person_name: string | null
+  contracted_person_title: string | null
+  contracted_person_address: string | null
+  contracted_person_phone: string | null
   status: string | null
   created_at: Date
   updated_at: Date
@@ -63,7 +73,7 @@ const EDUCATION_LEVELS = ['Primary', 'Secondary', 'Diploma', 'Bachelor', 'Master
 const SKILL_LEVELS = ['Entry', 'Intermediate', 'Advanced', 'Expert']
 const GENDERS = ['Male', 'Female', 'Other']
 const MARITAL_STATUS = ['Single', 'Married', 'Divorced', 'Widowed']
-const RELIGIONS = ['Christianity', 'Islam', 'Hinduism', 'Buddhism', 'Judaism', 'Sikhism', 'Atheism', 'Agnosticism', 'Other']
+const RELIGIONS = ['Christian', 'Muslim', 'Hinduism', 'Buddhism', 'Judaism', 'Sikhism', 'Atheism', 'Agnosticism', 'Other']
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Mandarin', 'Arabic', 'Portuguese', 'Russian', 'Japanese', 'Hindi']
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
@@ -81,7 +91,7 @@ const PartnershipCandidates = () => {
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null)
   const [loading, setLoading] = useState(false)
   const [downloading, setDownloading] = useState(false)
-  const [filters, setFilters] = useState<Partial<Candidate>>({})
+  const [filters, setFilters] = useState<Partial<Candidate> & { experience_country?: string }>({})
   const [activeTab, setActiveTab] = useState('available')
   const [sortColumn, setSortColumn] = useState<string | null>(null)
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
@@ -121,6 +131,10 @@ const PartnershipCandidates = () => {
       filtered = filtered.filter((c) => {
         return Object.entries(filters).every(([key, value]) => {
           if (!value) return true
+          if (key === 'experience_country') {
+            const search = String(value).toLowerCase()
+            return (c.experience_entries ?? []).some((entry) => entry.country.toLowerCase().includes(search))
+          }
           const candidateValue = c[key as keyof Candidate]
           if (typeof candidateValue === 'string') {
             const search = String(value).toLowerCase()
@@ -481,6 +495,28 @@ const PartnershipCandidates = () => {
             />
           </div>
 
+          <div className="min-w-[10rem] flex-1">
+            <label className="form-label">Experience</label>
+            <select
+              value={filters.experience || ''}
+              onChange={(e) => setFilters({ ...filters, experience: e.target.value })}
+              className="w-full h-10 px-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">All</option>
+              <option value="With experience">With experience</option>
+              <option value="No experience">No experience</option>
+            </select>
+          </div>
+
+          <div className="min-w-[10rem] flex-1">
+            <label className="form-label">Experience Country</label>
+            <Input
+              placeholder="Filter by experience country"
+              value={filters.experience_country || ''}
+              onChange={(e) => setFilters({ ...filters, experience_country: e.target.value })}
+            />
+          </div>
+
           <button
             onClick={() => setFilters({})}
             disabled={Object.keys(filters).length === 0}
@@ -767,6 +803,18 @@ const PartnershipCandidates = () => {
                   <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Language Skills</p>
                   <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.language_skills || '-'}</p>
                 </div>
+                {selectedCandidate.experience && (
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Experience</p>
+                    <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.experience}</p>
+                  </div>
+                )}
+                {(selectedCandidate.experience_entries ?? []).map((entry, index) => (
+                  <div key={index} className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Experience {index + 1}</p>
+                    <p className="text-gray-900 dark:text-gray-100 font-medium">{entry.country}, {entry.years} year(s)</p>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -810,8 +858,58 @@ const PartnershipCandidates = () => {
                     <p className="text-gray-900 dark:text-gray-100 font-mono">{selectedCandidate.passport_number}</p>
                   </div>
                 )}
+                {selectedCandidate.weight && (
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Weight (kg)</p>
+                    <p className="text-gray-900 dark:text-gray-100">{selectedCandidate.weight}</p>
+                  </div>
+                )}
+                {selectedCandidate.monthly_salary && (
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Monthly Salary</p>
+                    <p className="text-gray-900 dark:text-gray-100">{selectedCandidate.monthly_salary} {selectedCandidate.monthly_salary_currency || 'ETB'}</p>
+                  </div>
+                )}
+                {selectedCandidate.height && (
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Height (cm)</p>
+                    <p className="text-gray-900 dark:text-gray-100">{selectedCandidate.height}</p>
+                  </div>
+                )}
               </div>
             </div>
+
+            {(selectedCandidate.contracted_person_name || selectedCandidate.contracted_person_title || selectedCandidate.contracted_person_address || selectedCandidate.contracted_person_phone) && (
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 mb-4 uppercase tracking-widest">Person Contracted at the Time of the Accident</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedCandidate.contracted_person_name && (
+                    <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Full Name</p>
+                      <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.contracted_person_name}</p>
+                    </div>
+                  )}
+                  {selectedCandidate.contracted_person_title && (
+                    <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Title</p>
+                      <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.contracted_person_title}</p>
+                    </div>
+                  )}
+                  {selectedCandidate.contracted_person_address && (
+                    <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg md:col-span-2">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Address</p>
+                      <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.contracted_person_address}</p>
+                    </div>
+                  )}
+                  {selectedCandidate.contracted_person_phone && (
+                    <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 font-semibold mb-1">Phone No</p>
+                      <p className="text-gray-900 dark:text-gray-100 font-medium">{selectedCandidate.contracted_person_phone}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Document & Timestamps */}
             <div>

@@ -14,6 +14,7 @@ interface Candidate {
   candidate_id: string
   name: string
   passport_number: string | null
+  passport_issue_date: string | null
   passport_expiry_date: string | null
   passport_image: string | null
   phone_number: string | null
@@ -34,13 +35,14 @@ interface Candidate {
   medical_status: string | null
   weight: string | null
   height: string | null
+  monthly_salary: string | null
+  monthly_salary_currency: string | null
   contracted_person_name: string | null
   contracted_person_title: string | null
   contracted_person_address: string | null
   contracted_person_phone: string | null
   experience: string | null
-  experience_country: string | null
-  experience_years: number | null
+  experience_entries: { country: string; years: number }[] | null
   status: string | null
   profile_picture: string | null
   created_at: Date
@@ -91,6 +93,8 @@ const PASSPORT_NUMBER_REGEX = /^[A-Z0-9]{1,9}$/
 const PASSPORT_NUMBER_ERROR = 'Invalid passport number. Use 1-9 letters or digits'
 const PASSPORT_TYPES = ['image/jpeg', 'image/png']
 const PASSPORT_MAX_SIZE = 10 * 1024 * 1024
+type ExperienceEntryForm = { country: string; years: string }
+
 const UNCERTAIN_FIELD_CLASS = 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
 const PASSPORT_SCAN_FIELDS = ['name', 'passport_number', 'gender', 'date_of_birth', 'nationality', 'passport_expiry_date'] as const
 type PassportScanFieldName = (typeof PASSPORT_SCAN_FIELDS)[number]
@@ -152,6 +156,7 @@ const EditCandidate = () => {
   const [formData, setFormData] = useState({
     name: '',
     passport_number: '',
+    passport_issue_date: '',
     passport_expiry_date: '',
     phone_number: '',
     gender: '',
@@ -169,14 +174,15 @@ const EditCandidate = () => {
     medical_status: '',
     weight: '',
     height: '',
+    monthly_salary: '',
+    monthly_salary_currency: 'ETB',
     contracted_person_name: '',
     contracted_person_title: '',
     contracted_person_address: '',
     contracted_person_phone: '',
     experience: '',
-    experience_country: '',
-    experience_years: '',
   })
+  const [experienceEntries, setExperienceEntries] = useState<ExperienceEntryForm[]>([])
 
   const formDataRef = useRef(formData)
   useEffect(() => {
@@ -207,6 +213,9 @@ const EditCandidate = () => {
           formattedDateOfBirth = dateObj.toISOString().split('T')[0]
         }
 
+        const formattedPassportIssue = cand.passport_issue_date
+          ? new Date(cand.passport_issue_date).toISOString().split('T')[0]
+          : ''
         const formattedPassportExpiry = cand.passport_expiry_date
           ? new Date(cand.passport_expiry_date).toISOString().split('T')[0]
           : ''
@@ -214,6 +223,7 @@ const EditCandidate = () => {
         setFormData({
           name: cand.name || '',
           passport_number: cand.passport_number || '',
+          passport_issue_date: formattedPassportIssue,
           passport_expiry_date: formattedPassportExpiry,
           phone_number: cand.phone_number || '',
           gender: cand.gender || '',
@@ -231,14 +241,20 @@ const EditCandidate = () => {
           medical_status: cand.medical_status || '',
           weight: cand.weight ?? '',
           height: cand.height ?? '',
+          monthly_salary: cand.monthly_salary ?? '',
+          monthly_salary_currency: cand.monthly_salary_currency || 'ETB',
           contracted_person_name: cand.contracted_person_name || '',
           contracted_person_title: cand.contracted_person_title || '',
           contracted_person_address: cand.contracted_person_address || '',
           contracted_person_phone: cand.contracted_person_phone || '',
           experience: cand.experience || '',
-          experience_country: cand.experience_country || '',
-          experience_years: cand.experience_years ?? '',
         })
+        setExperienceEntries(
+          (cand.experience_entries ?? []).map((entry: { country: string; years: number }) => ({
+            country: entry.country,
+            years: String(entry.years),
+          })),
+        )
 
         if (cand.skill_level) {
           // Parse skill_level (may contain JSON-escaped or corrupted data)
@@ -614,14 +630,15 @@ const EditCandidate = () => {
 
   const handleExperienceChange = (value: string) => {
     markFieldEdited('experience')
-    const isWithExperience = value === 'With experience'
-    setFormData({
-      ...formData,
-      experience: value,
-      experience_country: isWithExperience ? formData.experience_country : '',
-      experience_years: isWithExperience ? formData.experience_years : '',
-    })
-    setFieldErrors({ ...fieldErrors, experience_country: '', experience_years: '' })
+    setFormData({ ...formData, experience: value })
+    setExperienceEntries(
+      value === 'With experience' ? (experienceEntries.length > 0 ? experienceEntries : [{ country: '', years: '' }]) : [],
+    )
+    setFieldErrors({ ...fieldErrors, experience_entries: '' })
+  }
+
+  const updateExperienceEntry = (index: number, field: keyof ExperienceEntryForm, value: string) => {
+    setExperienceEntries(experienceEntries.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry)))
   }
 
   const handleCountryChange = (value: string) => {
@@ -717,12 +734,13 @@ const EditCandidate = () => {
       newErrors.height = 'Height must be a positive number'
     }
 
+    if (formData.monthly_salary && !(Number(formData.monthly_salary) >= 0)) {
+      newErrors.monthly_salary = 'Monthly salary must be a valid amount'
+    }
+
     if (formData.experience === 'With experience') {
-      if (!formData.experience_country) {
-        newErrors.experience_country = 'Country is required'
-      }
-      if (!/^\d+$/.test(String(formData.experience_years))) {
-        newErrors.experience_years = 'Number of years must be a whole number'
+      if (experienceEntries.some((entry) => !entry.country.trim() || !/^\d+$/.test(entry.years))) {
+        newErrors.experience_entries = 'Each experience needs a country and a whole number of years'
       }
     }
 
@@ -746,6 +764,11 @@ const EditCandidate = () => {
           formDataToSend.append(key, String(value).substring(0, 255))
         }
       })
+
+      const experienceToSend = formData.experience === 'With experience'
+        ? experienceEntries.map((entry) => ({ country: entry.country.trim(), years: Number(entry.years) }))
+        : []
+      formDataToSend.append('experience_entries', JSON.stringify(experienceToSend))
 
       if (selectedSkills.length > 0) {
         formDataToSend.append('skill_level', selectedSkills.join(', '))
@@ -1005,6 +1028,16 @@ const EditCandidate = () => {
                           {fieldErrors.date_of_birth && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.date_of_birth}</p>
                           )}
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Passport Issue Date</label>
+                          <Input
+                            type="date"
+                            value={formData.passport_issue_date}
+                            onChange={(e) => handleFieldChange('passport_issue_date', e.target.value)}
+                            className={uncertainInputClass('passport_issue_date')}
+                          />
                         </div>
 
                         <div>
@@ -1269,6 +1302,35 @@ const EditCandidate = () => {
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.height}</p>
                           )}
                         </div>
+
+                        <div>
+                          <label className="form-label mb-2">Monthly Salary</label>
+                          <div className="flex gap-2">
+                            <select
+                              value={formData.monthly_salary_currency}
+                              onChange={(e) => handleFieldChange('monthly_salary_currency', e.target.value)}
+                              className="w-28 px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 border-gray-300 dark:border-gray-600"
+                            >
+                              <option value="ETB">ETB</option>
+                              <option value="USD">USD</option>
+                              <option value="EUR">EUR</option>
+                            </select>
+                            <div className="flex-1">
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={formData.monthly_salary}
+                                onChange={(e) => handleFieldChange('monthly_salary', e.target.value)}
+                                placeholder="e.g. 150"
+                                className={fieldErrors.monthly_salary ? 'border-red-500' : ''}
+                              />
+                            </div>
+                          </div>
+                          {fieldErrors.monthly_salary && (
+                            <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.monthly_salary}</p>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Card>
@@ -1429,37 +1491,52 @@ const EditCandidate = () => {
                         </div>
 
                         {formData.experience === 'With experience' && (
-                          <>
-                            <div>
-                              <label className="form-label mb-2">Country</label>
-                              <Input
-                                value={formData.experience_country}
-                                onChange={(e) => handleFieldChange('experience_country', e.target.value)}
-                                placeholder="Country of experience"
-                                maxLength={255}
-                                className={fieldErrors.experience_country ? 'border-red-500' : ''}
-                              />
-                              {fieldErrors.experience_country && (
-                                <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.experience_country}</p>
-                              )}
-                            </div>
-
-                            <div>
-                              <label className="form-label mb-2">Number of Years</label>
-                              <Input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={formData.experience_years}
-                                onChange={(e) => handleFieldChange('experience_years', e.target.value)}
-                                placeholder="e.g. 3"
-                                className={fieldErrors.experience_years ? 'border-red-500' : ''}
-                              />
-                              {fieldErrors.experience_years && (
-                                <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.experience_years}</p>
-                              )}
-                            </div>
-                          </>
+                          <div className="md:col-span-2 space-y-4">
+                            {experienceEntries.map((entry, index) => (
+                              <div key={index} className="grid md:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                                <div>
+                                  <label className="form-label mb-2">Country</label>
+                                  <Input
+                                    value={entry.country}
+                                    onChange={(e) => updateExperienceEntry(index, 'country', e.target.value)}
+                                    placeholder="Country of experience"
+                                    maxLength={255}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="form-label mb-2">Number of Years</label>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={entry.years}
+                                    onChange={(e) => updateExperienceEntry(index, 'years', e.target.value)}
+                                    placeholder="e.g. 3"
+                                  />
+                                </div>
+                                {experienceEntries.length > 1 && (
+                                  <Button
+                                    type="button"
+                                    variant="plain"
+                                    color="danger"
+                                    onClick={() => setExperienceEntries(experienceEntries.filter((_, i) => i !== index))}
+                                  >
+                                    Remove
+                                  </Button>
+                                )}
+                              </div>
+                            ))}
+                            {fieldErrors.experience_entries && (
+                              <p className="text-red-600 dark:text-red-400 text-xs">{fieldErrors.experience_entries}</p>
+                            )}
+                            <Button
+                              type="button"
+                              variant="solid"
+                              onClick={() => setExperienceEntries([...experienceEntries, { country: '', years: '' }])}
+                            >
+                              Add another experience
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>
