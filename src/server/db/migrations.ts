@@ -88,7 +88,10 @@ async function runMigrations() {
             ADD COLUMN IF NOT EXISTS contracted_person_name VARCHAR(255),
             ADD COLUMN IF NOT EXISTS contracted_person_title VARCHAR(255),
             ADD COLUMN IF NOT EXISTS contracted_person_address VARCHAR(255),
-            ADD COLUMN IF NOT EXISTS contracted_person_phone VARCHAR(255)
+            ADD COLUMN IF NOT EXISTS contracted_person_phone VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS experience VARCHAR(50),
+            ADD COLUMN IF NOT EXISTS experience_country VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS experience_years INTEGER
         `)
 
         // Alter candidates table to increase skill_level to TEXT to support multiple skills

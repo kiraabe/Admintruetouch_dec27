@@ -38,6 +38,9 @@ interface Candidate {
   contracted_person_title: string | null
   contracted_person_address: string | null
   contracted_person_phone: string | null
+  experience: string | null
+  experience_country: string | null
+  experience_years: number | null
   status: string | null
   profile_picture: string | null
   created_at: Date
@@ -170,6 +173,9 @@ const EditCandidate = () => {
     contracted_person_title: '',
     contracted_person_address: '',
     contracted_person_phone: '',
+    experience: '',
+    experience_country: '',
+    experience_years: '',
   })
 
   const formDataRef = useRef(formData)
@@ -229,6 +235,9 @@ const EditCandidate = () => {
           contracted_person_title: cand.contracted_person_title || '',
           contracted_person_address: cand.contracted_person_address || '',
           contracted_person_phone: cand.contracted_person_phone || '',
+          experience: cand.experience || '',
+          experience_country: cand.experience_country || '',
+          experience_years: cand.experience_years ?? '',
         })
 
         if (cand.skill_level) {
@@ -603,6 +612,18 @@ const EditCandidate = () => {
     }
   }
 
+  const handleExperienceChange = (value: string) => {
+    markFieldEdited('experience')
+    const isWithExperience = value === 'With experience'
+    setFormData({
+      ...formData,
+      experience: value,
+      experience_country: isWithExperience ? formData.experience_country : '',
+      experience_years: isWithExperience ? formData.experience_years : '',
+    })
+    setFieldErrors({ ...fieldErrors, experience_country: '', experience_years: '' })
+  }
+
   const handleCountryChange = (value: string) => {
     setFormData({ ...formData, country: value, city: '' })
     const countryCities: Record<string, string[]> = {
@@ -694,6 +715,15 @@ const EditCandidate = () => {
 
     if (formData.height && !(Number(formData.height) > 0)) {
       newErrors.height = 'Height must be a positive number'
+    }
+
+    if (formData.experience === 'With experience') {
+      if (!formData.experience_country) {
+        newErrors.experience_country = 'Country is required'
+      }
+      if (!/^\d+$/.test(String(formData.experience_years))) {
+        newErrors.experience_years = 'Number of years must be a whole number'
+      }
     }
 
     if (!profilePicture && !profilePicturePreview) {
@@ -1376,6 +1406,61 @@ const EditCandidate = () => {
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.current_location}</p>
                           )}
                         </div>
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* Experience Section */}
+                  <Card className="card-border">
+                    <div className="card-body">
+                      <h4 className="mb-6 font-semibold">Experience</h4>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="form-label mb-2">Experience</label>
+                          <select
+                            value={formData.experience}
+                            onChange={(e) => handleExperienceChange(e.target.value)}
+                            className="w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 border-gray-300 dark:border-gray-600"
+                          >
+                            <option value="">Select experience</option>
+                            <option value="With experience">With experience</option>
+                            <option value="No experience">No experience</option>
+                          </select>
+                        </div>
+
+                        {formData.experience === 'With experience' && (
+                          <>
+                            <div>
+                              <label className="form-label mb-2">Country</label>
+                              <Input
+                                value={formData.experience_country}
+                                onChange={(e) => handleFieldChange('experience_country', e.target.value)}
+                                placeholder="Country of experience"
+                                maxLength={255}
+                                className={fieldErrors.experience_country ? 'border-red-500' : ''}
+                              />
+                              {fieldErrors.experience_country && (
+                                <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.experience_country}</p>
+                              )}
+                            </div>
+
+                            <div>
+                              <label className="form-label mb-2">Number of Years</label>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="1"
+                                value={formData.experience_years}
+                                onChange={(e) => handleFieldChange('experience_years', e.target.value)}
+                                placeholder="e.g. 3"
+                                className={fieldErrors.experience_years ? 'border-red-500' : ''}
+                              />
+                              {fieldErrors.experience_years && (
+                                <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.experience_years}</p>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
                   </Card>

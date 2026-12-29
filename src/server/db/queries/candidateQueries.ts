@@ -33,6 +33,9 @@ export interface Candidate {
   contracted_person_title: string | null
   contracted_person_address: string | null
   contracted_person_phone: string | null
+  experience: string | null
+  experience_country: string | null
+  experience_years: number | null
   status: string | null
   created_at: Date
   updated_at: Date
