@@ -91,6 +91,7 @@ const PartnershipCandidates = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [showInfoModal, setShowInfoModal] = useState(false)
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null)
+  const [expandedVideo, setExpandedVideo] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [filters, setFilters] = useState<Partial<Candidate> & { experience_country?: string }>({})
@@ -704,13 +705,22 @@ const PartnershipCandidates = () => {
                       <dt className="text-xs text-gray-500">Intro Video</dt>
                       <dd className="mt-1 text-gray-900 dark:text-gray-100">
                         {candidate.intro_video ? (
-                          <video
-                            src={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
-                            controls
-                            preload="metadata"
-                            playsInline
-                            className="w-full max-h-64 rounded-lg bg-black"
-                          />
+                          <div className="flex flex-col gap-2">
+                            <video
+                              src={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
+                              controls
+                              preload="metadata"
+                              playsInline
+                              className="w-full max-h-64 rounded-lg bg-black"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setExpandedVideo(candidate.intro_video)}
+                              className="self-end text-xs text-primary hover:underline"
+                            >
+                              Expand video
+                            </button>
+                          </div>
                         ) : (
                           '-'
                         )}
@@ -956,6 +966,18 @@ const PartnershipCandidates = () => {
               <CandidateCvButtons candidateId={selectedCandidate.candidate_id} candidateName={selectedCandidate.name} />
             </div>
           </div>
+        )}
+      </Dialog>
+
+      <Dialog isOpen={!!expandedVideo} onClose={() => setExpandedVideo(null)} width={960} scrollable={false}>
+        {expandedVideo && (
+          <video
+            src={`/uploads/candidates/intro_videos/${expandedVideo}`}
+            controls
+            autoPlay
+            playsInline
+            className="w-full max-h-[80vh] rounded-lg bg-black"
+          />
         )}
       </Dialog>
 
