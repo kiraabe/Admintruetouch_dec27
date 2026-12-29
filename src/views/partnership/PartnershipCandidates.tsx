@@ -679,8 +679,8 @@ const PartnershipCandidates = () => {
 
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                     <div>
-                      <dt className="text-xs text-gray-500">Phone</dt>
-                      <dd className="text-gray-900 dark:text-gray-100">{candidate.phone_number || '-'}</dd>
+                      <dt className="text-xs text-gray-500">Religion</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.religion || '-'}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-gray-500">Nationality</dt>
@@ -691,8 +691,8 @@ const PartnershipCandidates = () => {
                       <dd className="text-gray-900 dark:text-gray-100">{candidate.preferred_work_country || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-gray-500">Skill Level</dt>
-                      <dd className="text-gray-900 dark:text-gray-100">{parseSkillLevel(candidate.skill_level)}</dd>
+                      <dt className="text-xs text-gray-500">Salary</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.monthly_salary ? `${candidate.monthly_salary} ${candidate.monthly_salary_currency || 'ETB'}` : '-'}</dd>
                     </div>
                   </dl>
                 </div>
