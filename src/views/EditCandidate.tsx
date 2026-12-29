@@ -74,7 +74,7 @@ const EDUCATION_LEVELS = ['Primary', 'Secondary', 'Diploma', 'Bachelor', 'Master
 const GENDERS = ['Male', 'Female', 'Other']
 const MARITAL_STATUS = ['Single', 'Married', 'Divorced', 'Widowed']
 const RELIGIONS = ['Christianity', 'Islam', 'Hinduism', 'Buddhism', 'Judaism', 'Sikhism', 'Atheism', 'Agnosticism', 'Other']
-const COMMON_LANGUAGES = ['English', 'Amharic', 'Afaan Oromo', 'Arabic', 'French', 'Somali', 'Tigrinya', 'Swahili', 'Turkish', 'Spanish', 'German', 'Italian', 'Chinese', 'Hindi', 'Urdu', 'Russian', 'Portuguese', 'Japanese', 'Korean', 'Dutch', 'Greek', 'Hebrew', 'Persian', 'Bengali', 'Tamil', 'Punjabi', 'Malay', 'Thai', 'Vietnamese']
+const COMMON_LANGUAGES = ['English', 'Amharic', 'Afaan Oromo', 'Arabic', 'French', 'Somali', 'Afar', 'Sidama', 'Wolaytta', 'Gurage', 'Hadiyya', 'Gamo', 'Kafa', 'Kambata', 'Gedeo', 'Bench', 'Tigrinya', 'Swahili', 'Turkish', 'Spanish', 'German', 'Italian', 'Chinese', 'Hindi', 'Urdu', 'Russian', 'Portuguese', 'Japanese', 'Korean', 'Dutch', 'Greek', 'Hebrew', 'Persian', 'Bengali', 'Tamil', 'Punjabi', 'Malay', 'Thai', 'Vietnamese']
 const COUNTRIES = ['India', 'Philippines', 'Indonesia', 'Vietnam', 'Thailand', 'Malaysia', 'Singapore', 'Sri Lanka', 'Bangladesh', 'Myanmar', 'Ethiopia']
 const MEDICAL_STATUS = ['Fit', 'Fit with restrictions', 'Unfit', 'Under review', 'Not assessed']
 
