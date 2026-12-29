@@ -132,6 +132,10 @@ const StandardRequestsHistory = () => {
     setShowDetailModal(true)
   }
 
+  const showSkills = requests.some((r) => r.required_skills)
+  const showLocation = requests.some((r) => r.location)
+  const showSalary = requests.some((r) => r.salary_range)
+
   const paginatedRequests = filteredRequests.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize
@@ -252,9 +256,9 @@ const StandardRequestsHistory = () => {
             <table className="w-full text-sm border-collapse">
               <thead className="bg-gray-100 dark:bg-gray-700">
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold">Company</th>
-                  <th className="px-4 py-3 text-left font-semibold">Contact Person</th>
-                  <th className="px-4 py-3 text-left font-semibold">Position</th>
+                  {showSkills && <th className="px-4 py-3 text-left font-semibold">Required Skills</th>}
+                  {showLocation && <th className="px-4 py-3 text-left font-semibold">Location</th>}
+                  {showSalary && <th className="px-4 py-3 text-left font-semibold">Salary Range</th>}
                   <th className="px-4 py-3 text-left font-semibold">Employees</th>
                   <th className="px-4 py-3 text-left font-semibold">Status</th>
                   <th className="px-4 py-3 text-left font-semibold">Created</th>
@@ -264,9 +268,9 @@ const StandardRequestsHistory = () => {
               <tbody>
                 {paginatedRequests.map((request) => (
                   <tr key={request.request_id} className="border-b dark:border-gray-700">
-                    <td className="px-4 py-3 font-medium">{request.company_name}</td>
-                    <td className="px-4 py-3">{request.contact_person}</td>
-                    <td className="px-4 py-3">{request.position}</td>
+                    {showSkills && <td className="px-4 py-3">{request.required_skills}</td>}
+                    {showLocation && <td className="px-4 py-3">{request.location}</td>}
+                    {showSalary && <td className="px-4 py-3">{request.salary_range}</td>}
                     <td className="px-4 py-3">{request.number_of_employees}</td>
                     <td className="px-4 py-3">
                       <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClass(request.status)}`}>

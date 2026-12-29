@@ -231,11 +231,10 @@ const SpecialRequest = () => {
   }
 
   const handleDownload = () => {
-    const headers = ['Company', 'Position', 'Type', 'Positions', 'Status', 'Start Date']
+    const headers = ['Position', 'Type', 'Positions', 'Status', 'Start Date']
     const csv = [
       headers,
       ...filteredRequests.map((r) => [
-        r.company_name,
         r.position,
         r.request_type,
         r.number_of_employees,
@@ -299,8 +298,7 @@ const SpecialRequest = () => {
               >
                 ← Back to Special Requests
               </button>
-              <h3 className="text-2xl font-bold">{selectedRequest.company_name}</h3>
-              <p className="text-base text-gray-500 mt-1">{selectedRequest.position}</p>
+              <h3 className="text-2xl font-bold">{selectedRequest.position}</h3>
             </div>
             <Tag className={getStatusColor(selectedRequest.status)}>{selectedRequest.status}</Tag>
           </div>
@@ -485,12 +483,6 @@ const SpecialRequest = () => {
                 </th>
                 <th
                   className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
-                  onClick={() => handleSort('company_name')}
-                >
-                  Company
-                </th>
-                <th
-                  className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
                   onClick={() => handleSort('position')}
                 >
                   Position
@@ -507,6 +499,7 @@ const SpecialRequest = () => {
                 >
                   Positions
                 </th>
+                <th className="text-left py-3 px-4">Budget</th>
                 <th
                   className="text-left py-3 px-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 select-none"
                   onClick={() => handleSort('status')}
@@ -547,10 +540,10 @@ const SpecialRequest = () => {
                         onChange={(checked) => handleSelectRequest(request.request_id, checked as boolean)}
                       />
                     </td>
-                    <td className="py-3 px-4 font-semibold">{request.company_name}</td>
                     <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{request.position}</td>
                     <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{request.request_type}</td>
                     <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{request.number_of_employees}</td>
+                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{request.budget || 'N/A'}</td>
                     <td className="py-3 px-4">
                       <Tag className={getStatusColor(request.status)}>{request.status}</Tag>
                     </td>

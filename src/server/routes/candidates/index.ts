@@ -18,6 +18,8 @@ import {
 } from '../../db/queries/candidateQueries'
 import { validateSession } from '../../middleware/validateSession'
 import { scanPassportImage } from '../../utils/passportScan'
+import { generateCandidateCv } from '../../utils/candidateCv'
+import { getPartnershipIdByUserId } from '../../db/queries/partnershipQueries'
 
 declare global {
   namespace Express {
@@ -418,6 +420,37 @@ router.post('/passport/scan', validateSession, (req: Request, res: Response, nex
   } catch (error) {
     console.error('Error scanning passport:', error)
     res.status(500).json({ success: false, error: 'Passport scan failed' })
+  }
+})
+
+// Built from the saved record on every request, so it always matches the latest candidate data.
+router.get('/:candidateId/cv', validateSession, async (req: Request, res: Response) => {
+  try {
+    const candidate = await getCandidateById(req.params.candidateId)
+    if (!candidate) {
+      return res.status(404).json({ success: false, error: 'Candidate not found' })
+    }
+
+    // Partnership users may only open candidates that are visible to their partnership.
+    const user = (req as any).user
+    if (user?.role === 'partnership') {
+      const partnershipId = await getPartnershipIdByUserId(user.user_id)
+      const visible = partnershipId ? await getCandidatesForPartnership(partnershipId) : []
+      if (!visible.some((item) => item.candidate_id === candidate.candidate_id)) {
+        return res.status(403).json({ success: false, error: 'You do not have access to this candidate' })
+      }
+    }
+
+    const pdf = await generateCandidateCv(candidate, profilePicturesDir)
+    const safeName = (candidate.name || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Candidate'
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline'
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}_CV.pdf"`)
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send(pdf)
+  } catch (error) {
+    console.error('Error generating CV:', error)
+    res.status(500).json({ success: false, error: 'Failed to generate CV' })
   }
 })
 
