@@ -569,7 +569,7 @@ const PartnershipCandidates = () => {
         ) : filteredCandidates.length === 0 ? (
           <div className="py-8 text-center text-gray-500">No candidates found</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
             {filteredCandidates.map((candidate) => {
               const isAvailable = candidate.status?.toLowerCase() === 'available'
               const isSelected = selectedCandidates.includes(candidate.candidate_id)
@@ -586,8 +586,8 @@ const PartnershipCandidates = () => {
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-1 items-center gap-3 min-w-0">
+                      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={isSelected}
                           onChange={(checked) => handleSelectCandidate(candidate.candidate_id, checked as boolean)}
@@ -602,13 +602,13 @@ const PartnershipCandidates = () => {
                           (e.target as HTMLImageElement).src = '/img/placeholder-avatar.png'
                         }}
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="font-semibold truncate">{candidate.name}</p>
                         <p className="text-xs text-gray-500 truncate">{candidate.job_category || '-'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                      <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold capitalize ${
                         candidate.status === 'available'
                           ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
                           : candidate.status === 'processing'
