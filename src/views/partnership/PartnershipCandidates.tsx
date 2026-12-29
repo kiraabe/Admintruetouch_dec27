@@ -705,22 +705,13 @@ const PartnershipCandidates = () => {
                       <dt className="text-xs text-gray-500">Intro Video</dt>
                       <dd className="mt-1 text-gray-900 dark:text-gray-100">
                         {candidate.intro_video ? (
-                          <div className="flex flex-col gap-2">
-                            <video
-                              src={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
-                              controls
-                              preload="metadata"
-                              playsInline
-                              className="w-full max-h-64 rounded-lg bg-black"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setExpandedVideo(candidate.intro_video)}
-                              className="self-end text-xs text-primary hover:underline"
-                            >
-                              Expand video
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedVideo(candidate.intro_video)}
+                            className="text-primary text-sm hover:underline"
+                          >
+                            Watch video
+                          </button>
                         ) : (
                           '-'
                         )}
