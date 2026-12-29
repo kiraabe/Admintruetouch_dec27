@@ -700,19 +700,17 @@ const PartnershipCandidates = () => {
                       <dt className="text-xs text-gray-500">Number of Children</dt>
                       <dd className="text-gray-900 dark:text-gray-100">{candidate.number_of_children ?? '-'}</dd>
                     </div>
-                    <div>
+                    <div className="col-span-2 min-w-0" onClick={(e) => e.stopPropagation()}>
                       <dt className="text-xs text-gray-500">Intro Video</dt>
-                      <dd className="text-gray-900 dark:text-gray-100">
+                      <dd className="mt-1 text-gray-900 dark:text-gray-100">
                         {candidate.intro_video ? (
-                          <a
-                            href={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-primary underline"
-                          >
-                            Watch video
-                          </a>
+                          <video
+                            src={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
+                            controls
+                            preload="metadata"
+                            playsInline
+                            className="w-full max-h-64 rounded-lg bg-black"
+                          />
                         ) : (
                           '-'
                         )}
