@@ -124,7 +124,7 @@ const SALARY_CURRENCIES = [
 type ExperienceEntryForm = { country: string; years: string }
 
 const UNCERTAIN_FIELD_CLASS = 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-const PASSPORT_SCAN_FIELDS = ['name', 'passport_number', 'gender', 'date_of_birth', 'nationality', 'passport_expiry_date'] as const
+const PASSPORT_SCAN_FIELDS = ['name', 'passport_number', 'gender', 'date_of_birth', 'nationality', 'passport_issue_date', 'passport_expiry_date'] as const
 type PassportScanFieldName = (typeof PASSPORT_SCAN_FIELDS)[number]
 const PASSPORT_SCAN_LABELS: Record<PassportScanFieldName, string> = {
   name: 'Name',
@@ -132,6 +132,7 @@ const PASSPORT_SCAN_LABELS: Record<PassportScanFieldName, string> = {
   gender: 'Gender',
   date_of_birth: 'Date of Birth',
   nationality: 'Nationality',
+  passport_issue_date: 'Passport Issue Date',
   passport_expiry_date: 'Passport Expiry Date',
 }
 interface PassportScanField {
@@ -1066,6 +1067,9 @@ const EditCandidate = () => {
                             onChange={(e) => handleFieldChange('passport_issue_date', e.target.value)}
                             className={uncertainInputClass('passport_issue_date')}
                           />
+                          {uncertainFields.passport_issue_date && (
+                            <p className="text-amber-700 dark:text-amber-400 text-xs mt-1">{uncertainFields.passport_issue_date}</p>
+                          )}
                         </div>
 
                         <div>

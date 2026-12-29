@@ -8,6 +8,7 @@ export type PassportScanFieldName =
   | 'gender'
   | 'date_of_birth'
   | 'nationality'
+  | 'passport_issue_date'
   | 'passport_expiry_date'
 
 export interface PassportScanField {
@@ -172,6 +173,7 @@ interface MrzReading {
   fallbackConfirmed: boolean
   second: string | null
   score: number
+  rotation: number | null
 }
 
 function collectLines(text: string, reading: MrzReading): void {
@@ -214,6 +216,7 @@ async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
       fallbackConfirmed: false,
       second: null,
       score: 0,
+      rotation: null,
     }
     const deadline = Date.now() + OCR_TIME_BUDGET_MS
 
@@ -235,6 +238,7 @@ async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
 
           const result = await worker.recognize(await crop.getBuffer('image/png'))
           collectLines(result.data.text, reading)
+          if (reading.second && reading.rotation === null) reading.rotation = rotation
           if (isComplete(reading) || Date.now() > deadline) return reading
         }
         // Nothing MRZ-like at this angle, so try the next rotation.
@@ -286,7 +290,11 @@ function toTitleCase(value: string): string {
 
 const unreadable = (reason: string): PassportScanField => ({ value: null, verified: false, reason })
 
-function buildScanResult(result: ParseResult, nationalityCode: string): PassportScanResult {
+function buildScanResult(
+  result: ParseResult,
+  nationalityCode: string,
+  passportIssueDate: PassportScanField,
+): PassportScanResult {
   const passportNumber: PassportScanField = isFieldValueValid(result, 'documentNumber', 'documentNumberCheckDigit')
     ? { value: result.fields.documentNumber!, verified: true }
     : unreadable('Passport number failed its check digit.')
@@ -347,18 +355,81 @@ function buildScanResult(result: ParseResult, nationalityCode: string): Passport
     gender,
     date_of_birth: dateField('birthDate', 'birthDateCheckDigit', 'birth', 'Date of birth'),
     nationality,
+    passport_issue_date: passportIssueDate,
     passport_expiry_date: dateField('expirationDate', 'expirationDateCheckDigit', 'expiry', 'Expiry date'),
   }
 }
 
+const ISSUE_LABEL = /issue|issued|[ée]mission|d[ée]livrance/i
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+}
+
+function toIsoCalendarDate(year: number, month: number, day: number): string | null {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  if (date.getTime() > Date.now()) return null
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${year}-${pad(month)}-${pad(day)}`
+}
+
+function parseDateText(text: string): string | null {
+  const named = text.match(/(\d{1,2})[\s./-]+([A-Za-z]{3})[A-Za-z]*\.?[\s./-]+(\d{4})/)
+  if (named && MONTHS[named[2].toLowerCase()]) {
+    return toIsoCalendarDate(Number(named[3]), MONTHS[named[2].toLowerCase()], Number(named[1]))
+  }
+  const numeric = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/)
+  if (numeric) return toIsoCalendarDate(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]))
+  return null
+}
+
+function findIssueDate(text: string): string | null {
+  const lines = text.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    if (!ISSUE_LABEL.test(lines[i])) continue
+    const date = parseDateText(lines[i]) ?? parseDateText(lines[i + 1] ?? '')
+    if (date) return date
+  }
+  return null
+}
+
+async function readIssueDate(image: Buffer, rotation: number): Promise<PassportScanField> {
+  const source = await Jimp.read(image)
+  const scale = Math.min(1, 2400 / Math.max(source.bitmap.width, source.bitmap.height))
+  if (scale < 1) source.scale(scale)
+  source.greyscale()
+  const page = source.clone()
+  if (rotation) page.rotate(rotation)
+  const pageImage = await page.getBuffer('image/png')
+
+  try {
+    const text = await runOnWorker(async (worker) => {
+      await worker.setParameters({
+        tessedit_pageseg_mode: Tesseract.PSM.AUTO,
+        tessedit_char_whitelist: '',
+      })
+      const result = await worker.recognize(pageImage)
+      return result.data.text
+    })
+    const value = findIssueDate(text)
+    return value
+      ? { value, verified: false, reason: 'Read from the printed data page. Check it against the passport.' }
+      : unreadable('Issue date was not found on the data page.')
+  } catch {
+    return unreadable('Issue date could not be read from the data page.')
+  }
+}
+
 export async function scanPassportImage(image: Buffer): Promise<PassportScanResult | null> {
-  const { first, fallbackFirst, second } = await recognizeMrzLines(image)
-  if (!second) return null
+  const { first, fallbackFirst, second, rotation } = await recognizeMrzLines(image)
+  if (!second || rotation === null) return null
 
   const result = parseTd3([first ?? fallbackFirst ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
   if (!result) return null
 
-  const scan = buildScanResult(result, second.slice(10, 13))
+  const issueDate = await readIssueDate(image, rotation)
+  const scan = buildScanResult(result, second.slice(10, 13), issueDate)
   // A result with no verified number or date is noise rather than a passport.
   const hasVerifiedData = [scan.passport_number, scan.date_of_birth, scan.passport_expiry_date].some(
     (field) => field.verified,
