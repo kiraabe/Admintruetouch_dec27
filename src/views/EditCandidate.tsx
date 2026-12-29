@@ -300,7 +300,7 @@ const EditCandidate = () => {
             'Sri Lanka': ['Colombo', 'Kandy', 'Galle', 'Jaffna', 'Matara'],
             'Bangladesh': ['Dhaka', 'Chittagong', 'Khulna', 'Rajshahi', 'Sylhet'],
             'Myanmar': ['Yangon', 'Mandalay', 'Naypyidaw', 'Bagan', 'Tachileik'],
-            'Ethiopia': ['Addis Ababa', 'Dire Dawa', 'Adama (Nazret)', 'Hawassa', 'Mekelle'],
+            'Ethiopia': ['Addis Ababa', 'Dire Dawa', 'Adama (Nazret)', 'Hawassa', 'Bahir Dar', 'Mekelle', 'Gondar', 'Jimma', 'Dessie', 'Bishoftu (Debre Zeit)', 'Harar', 'Shashamane', 'Arba Minch', 'Nekemte', 'Wolaita Sodo', 'Dilla', 'Jijiga', 'Assosa', 'Gambela', 'Semera', 'Debre Markos', 'Kombolcha', 'Hosaena', 'Debre Birhan', 'Bonga'],
           }
           setFilteredLocations(countryCities[cand.country] || [])
         }
@@ -616,7 +616,7 @@ const EditCandidate = () => {
       'Sri Lanka': ['Colombo', 'Kandy', 'Galle', 'Jaffna', 'Matara'],
       'Bangladesh': ['Dhaka', 'Chittagong', 'Khulna', 'Rajshahi', 'Sylhet'],
       'Myanmar': ['Yangon', 'Mandalay', 'Naypyidaw', 'Bagan', 'Tachileik'],
-      'Ethiopia': ['Addis Ababa', 'Dire Dawa', 'Adama (Nazret)', 'Hawassa', 'Mekelle'],
+      'Ethiopia': ['Addis Ababa', 'Dire Dawa', 'Adama (Nazret)', 'Hawassa', 'Bahir Dar', 'Mekelle', 'Gondar', 'Jimma', 'Dessie', 'Bishoftu (Debre Zeit)', 'Harar', 'Shashamane', 'Arba Minch', 'Nekemte', 'Wolaita Sodo', 'Dilla', 'Jijiga', 'Assosa', 'Gambela', 'Semera', 'Debre Markos', 'Kombolcha', 'Hosaena', 'Debre Birhan', 'Bonga'],
     }
     setFilteredLocations(countryCities[value] || [])
   }
