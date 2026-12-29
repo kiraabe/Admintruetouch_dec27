@@ -484,13 +484,30 @@ const EditCandidate = () => {
     }
   }
 
+  // Large phone photos are slow to upload and scan. The stored image keeps its original size.
+  const shrinkForScan = async (file: File): Promise<Blob> => {
+    try {
+      const bitmap = await createImageBitmap(file)
+      const scale = 2000 / Math.max(bitmap.width, bitmap.height)
+      if (scale >= 1) return file
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(bitmap.width * scale)
+      canvas.height = Math.round(bitmap.height * scale)
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+      return blob ? new File([blob], 'passport.jpg', { type: 'image/jpeg' }) : file
+    } catch {
+      return file
+    }
+  }
+
   const scanPassport = async (file: File) => {
     const requestId = ++passportScanRequest.current
     setScanningPassport(true)
     setPassportScanError('')
     try {
       const body = new FormData()
-      body.append('passport', file)
+      body.append('passport', await shrinkForScan(file))
       const response = await fetch('/api/candidates/passport/scan', {
         method: 'POST',
         headers: { Authorization: `Bearer ${getAuthToken()}` },

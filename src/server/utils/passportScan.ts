@@ -62,7 +62,7 @@ function runOnWorker<T>(task: (worker: Tesseract.Worker) => Promise<T>): Promise
   return run
 }
 
-const OCR_TIME_BUDGET_MS = 45_000
+const OCR_TIME_BUDGET_MS = 25_000
 const ROTATIONS = [0, 90, 270, 180]
 // The MRZ sits at the bottom of the data page. The full frame covers photos with wide margins.
 const REGIONS = [
@@ -203,13 +203,19 @@ function collectLines(text: string, reading: MrzReading): void {
 const isComplete = (reading: MrzReading) =>
   (reading.first !== null || reading.fallbackConfirmed) && reading.score === 3
 
-async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
+async function loadImage(image: Buffer) {
   const source = await Jimp.read(image)
   const scale = Math.min(1, 2400 / Math.max(source.bitmap.width, source.bitmap.height))
   if (scale < 1) source.scale(scale)
   source.greyscale()
+  return source
+}
 
+type ScanImage = Awaited<ReturnType<typeof loadImage>>
+
+async function recognizeMrzLines(source: ScanImage): Promise<MrzReading> {
   return runOnWorker(async (worker) => {
+    let passes = 0
     const reading: MrzReading = {
       first: null,
       fallbackFirst: null,
@@ -239,7 +245,10 @@ async function recognizeMrzLines(image: Buffer): Promise<MrzReading> {
           const result = await worker.recognize(await crop.getBuffer('image/png'))
           collectLines(result.data.text, reading)
           if (reading.second && reading.rotation === null) reading.rotation = rotation
-          if (isComplete(reading) || Date.now() > deadline) return reading
+          passes += 1
+          // All numbers verified and a name found: further passes only cost time.
+          const goodEnough = reading.score === 3 && reading.fallbackFirst !== null && passes >= 2
+          if (isComplete(reading) || goodEnough || Date.now() > deadline) return reading
         }
         // Nothing MRZ-like at this angle, so try the next rotation.
         if (!reading.second) break
@@ -288,12 +297,35 @@ function toTitleCase(value: string): string {
   return value.toLowerCase().replace(/\b\p{L}/gu, (char) => char.toUpperCase())
 }
 
+// A "<" separator is often read as K, L, C, E or S and sticks to a name ("<WORKU" -> "SWORKU").
+// The same name is printed on the data page, so use that to drop the extra letter.
+// Allows for OCR losing the last letter of a printed word.
+const isPrinted = (part: string, printedWords: string[]) =>
+  printedWords.some((word) => word === part || (word.length >= 4 && part.length - word.length === 1 && part.startsWith(word)))
+
+function correctName(mrzName: string, printedWords: string[]): string {
+  return mrzName
+    .split(' ')
+    .map((part) => {
+      if (printedWords.includes(part)) return part
+      const trimmed = [
+        part.replace(/^[KLCES]/, ''),
+        part.replace(/[KLCES]$/, ''),
+        part.replace(/^[KLCES]{2}/, ''),
+        part.replace(/[KLCES]{2}$/, ''),
+      ].filter((candidate) => candidate !== part && candidate.length >= 3)
+      return trimmed.find((candidate) => isPrinted(candidate, printedWords)) ?? part
+    })
+    .join(' ')
+}
+
 const unreadable = (reason: string): PassportScanField => ({ value: null, verified: false, reason })
 
 function buildScanResult(
   result: ParseResult,
   nationalityCode: string,
   passportIssueDate: PassportScanField,
+  printedWords: string[],
 ): PassportScanResult {
   const passportNumber: PassportScanField = isFieldValueValid(result, 'documentNumber', 'documentNumberCheckDigit')
     ? { value: result.fields.documentNumber!, verified: true }
@@ -341,7 +373,7 @@ function buildScanResult(
     // Names have no check digit in the MRZ, so they are always flagged for a visual check.
     const possiblyTruncated = lastName.length + firstName.length + 2 >= NAME_TRUNCATION_LENGTH
     return {
-      value: toTitleCase(`${firstName} ${lastName}`),
+      value: toTitleCase(`${correctName(firstName, printedWords)} ${correctName(lastName, printedWords)}`),
       verified: false,
       reason: possiblyTruncated
         ? 'The name may be cut off in the MRZ. Check it against the passport.'
@@ -380,62 +412,124 @@ function toFullYear(digits: string): number {
   return year > new Date().getUTCFullYear() ? year - 100 : year
 }
 
-function parseDateText(text: string): string | null {
-  const named = text.match(/(\d{1,2})[\s./-]+([A-Za-z]{3})[A-Za-z]*\.?[\s./-]+(\d{4}|\d{2})\b/)
-  if (named && MONTHS[named[2].toLowerCase()]) {
-    return toIsoCalendarDate(toFullYear(named[3]), MONTHS[named[2].toLowerCase()], Number(named[1]))
+function findDates(text: string): string[] {
+  const dates: string[] = []
+  const add = (date: string | null) => date && dates.push(date)
+
+  for (const m of text.matchAll(/(\d{1,2})[\s./'-]+([A-Za-z]{3})[A-Za-z/]*[\s./'‘’-]+(\d{4}|\d{2})\b/g)) {
+    const month = MONTHS[m[2].toLowerCase()]
+    if (month) add(toIsoCalendarDate(toFullYear(m[3]), month, Number(m[1])))
   }
-  const numeric = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/)
-  if (numeric) return toIsoCalendarDate(toFullYear(numeric[3]), Number(numeric[2]), Number(numeric[1]))
-  return null
+  for (const m of text.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/g)) {
+    add(toIsoCalendarDate(toFullYear(m[3]), Number(m[2]), Number(m[1])))
+  }
+  return dates
 }
 
-function findIssueDate(text: string): string | null {
+// Passports are valid for 5 or 10 years, often ending the day before the anniversary.
+function matchesValidity(issue: string, expiry: string): boolean {
+  return [5, 10].some((years) => {
+    const end = new Date(`${issue}T00:00:00Z`)
+    end.setUTCFullYear(end.getUTCFullYear() + years)
+    return Math.abs(end.getTime() - Date.parse(`${expiry}T00:00:00Z`)) <= 3 * 86_400_000
+  })
+}
+
+function findIssueDate(text: string, birth: string | null, expiry: string | null): string | null {
+  const plausible = (date: string) => date !== birth && (!birth || date > birth) && (!expiry || date < expiry)
+
+  // The date that fits the expiry date is reliable even when the label is unreadable.
+  if (expiry) {
+    const match = findDates(text).find((date) => plausible(date) && matchesValidity(date, expiry))
+    if (match) return match
+  }
+
   const lines = text.split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     if (!ISSUE_LABEL.test(lines[i])) continue
-    const date = parseDateText(lines[i]) ?? parseDateText(lines[i + 1] ?? '')
+    const date = findDates(`${lines[i]}\n${lines[i + 1] ?? ''}`).find(plausible)
     if (date) return date
   }
   return null
 }
 
-async function readIssueDate(image: Buffer, rotation: number): Promise<PassportScanField> {
-  const source = await Jimp.read(image)
-  const scale = 2400 / Math.max(source.bitmap.width, source.bitmap.height)
-  if (scale !== 1) source.scale(scale)
-  source.greyscale()
-  const page = source.clone()
-  if (rotation) page.rotate(rotation)
-  const pageImage = await page.getBuffer('image/png')
+// The printed details beside the photo first, which is quick. The whole page only if that finds no date.
+const PAGE_PASSES = [
+  { x: 0.25, y: 0.08, w: 0.75, h: 0.56, mode: Tesseract.PSM.AUTO },
+  { x: 0, y: 0, w: 1, h: 1, mode: Tesseract.PSM.SINGLE_BLOCK },
+]
+
+async function readDataPage(
+  source: ScanImage,
+  rotation: number,
+  birth: string | null,
+  expiry: string | null,
+  nameParts: string[],
+): Promise<{ issueDate: PassportScanField; words: string[] }> {
+  const page = rotation ? source.clone().rotate(rotation) : source
+  const { width, height } = page.bitmap
+  let text = ''
+  // Words from the two bottom code lines are left out, so they cannot confirm their own mistakes.
+  const printedWords = () =>
+    text
+      .split(/\r?\n/)
+      .filter((line) => !line.includes('<<'))
+      .join(' ')
+      .toUpperCase()
+      .split(/[^A-Z]+/)
+      .filter((word) => word.length >= 3)
 
   try {
-    const text = await runOnWorker(async (worker) => {
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.AUTO,
-        tessedit_char_whitelist: '',
+    for (const pass of PAGE_PASSES) {
+      const crop = page.clone().crop({
+        x: Math.floor(width * pass.x),
+        y: Math.floor(height * pass.y),
+        w: Math.floor(width * pass.w),
+        h: Math.floor(height * pass.h),
       })
-      const result = await worker.recognize(pageImage)
-      return result.data.text
-    })
-    const value = findIssueDate(text)
-    return value
+      crop.resize({ w: 1600 }).normalize()
+      const buffer = await crop.getBuffer('image/png')
+
+      text += `\n${await runOnWorker(async (worker) => {
+        await worker.setParameters({ tessedit_pageseg_mode: pass.mode, tessedit_char_whitelist: '' })
+        return (await worker.recognize(buffer)).data.text
+      })}`
+      const words = printedWords()
+      const namesConfirmed = nameParts.every((part) => isPrinted(correctName(part, words), words))
+      if (namesConfirmed && findIssueDate(text, birth, expiry)) break
+    }
+  } catch (error) {
+    console.warn('Passport data page could not be read:', error instanceof Error ? error.message : error)
+  }
+
+  const value = findIssueDate(text, birth, expiry)
+  return {
+    issueDate: value
       ? { value, verified: false, reason: 'Read from the printed data page. Check it against the passport.' }
-      : unreadable('Issue date was not found on the data page.')
-  } catch {
-    return unreadable('Issue date could not be read from the data page.')
+      : unreadable('Issue date was not found on the data page.'),
+    words: printedWords(),
   }
 }
 
+// Loading the OCR engine takes several seconds, so do it before the first upload.
+export function warmPassportScanner(): void {
+  getWorker().catch((error) => console.warn('Passport scanner could not start:', error.message))
+}
+
 export async function scanPassportImage(image: Buffer): Promise<PassportScanResult | null> {
-  const { first, fallbackFirst, second, rotation } = await recognizeMrzLines(image)
+  const source = await loadImage(image)
+  const { first, fallbackFirst, second, rotation } = await recognizeMrzLines(source)
   if (!second || rotation === null) return null
 
   const result = parseTd3([first ?? fallbackFirst ?? 'P<'.padEnd(TD3_LINE_LENGTH, '<'), second])
   if (!result) return null
 
-  const issueDate = await readIssueDate(image, rotation)
-  const scan = buildScanResult(result, second.slice(10, 13), issueDate)
+  const birth = result.fields.birthDate ? toIsoDate(result.fields.birthDate, 'birth') : null
+  const expiry = result.fields.expirationDate ? toIsoDate(result.fields.expirationDate, 'expiry') : null
+  const nameParts = `${result.fields.firstName ?? ''} ${result.fields.lastName ?? ''}`.split(' ').filter(Boolean)
+  const { issueDate, words } = await readDataPage(source, rotation, birth, expiry, nameParts)
+
+  const scan = buildScanResult(result, second.slice(10, 13), issueDate, words)
   // A result with no verified number or date is noise rather than a passport.
   const hasVerifiedData = [scan.passport_number, scan.date_of_birth, scan.passport_expiry_date].some(
     (field) => field.verified,

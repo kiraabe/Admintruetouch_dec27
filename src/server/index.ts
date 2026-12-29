@@ -10,6 +10,7 @@ import bcrypt from 'bcryptjs'
 import pool from './db/config'
 import { validateSession } from './middleware/validateSession'
 import candidatesRouter from './routes/candidates/index'
+import { warmPassportScanner } from './utils/passportScan'
 import usersRouter from './routes/users/index'
 import partnershipsRouter from './routes/partnerships/index'
 import employeeRequestsRouter from './routes/employeeRequests/index'
@@ -981,6 +982,7 @@ async function startServer() {
         console.log('✓ Database initialized')
 
         const server = app.listen(PORT, () => {
+          warmPassportScanner()
             console.log(`✓ Server is running on http://localhost:${PORT}`)
             console.log(`✓ Health check: http://localhost:${PORT}/health`)
         })
