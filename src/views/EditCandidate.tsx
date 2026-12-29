@@ -93,6 +93,34 @@ const PASSPORT_NUMBER_REGEX = /^[A-Z0-9]{1,9}$/
 const PASSPORT_NUMBER_ERROR = 'Invalid passport number. Use 1-9 letters or digits'
 const PASSPORT_TYPES = ['image/jpeg', 'image/png']
 const PASSPORT_MAX_SIZE = 10 * 1024 * 1024
+const SALARY_CURRENCIES = [
+  { code: 'SAR', label: '🇸🇦 SAR' },
+  { code: 'AED', label: '🇦🇪 AED' },
+  { code: 'QAR', label: '🇶🇦 QAR' },
+  { code: 'OMR', label: '🇴🇲 OMR' },
+  { code: 'KWD', label: '🇰🇼 KWD' },
+  { code: 'BHD', label: '🇧🇭 BHD' },
+  { code: 'JOD', label: '🇯🇴 JOD' },
+  { code: 'EGP', label: '🇪🇬 EGP' },
+  { code: 'IQD', label: '🇮🇶 IQD' },
+  { code: 'LBP', label: '🇱🇧 LBP' },
+  { code: 'SYP', label: '🇸🇾 SYP' },
+  { code: 'YER', label: '🇾🇪 YER' },
+  { code: 'ILS', label: '🇵🇸 ILS' },
+  { code: 'MAD', label: '🇲🇦 MAD' },
+  { code: 'DZD', label: '🇩🇿 DZD' },
+  { code: 'TND', label: '🇹🇳 TND' },
+  { code: 'LYD', label: '🇱🇾 LYD' },
+  { code: 'SDG', label: '🇸🇩 SDG' },
+  { code: 'MRU', label: '🇲🇷 MRU' },
+  { code: 'SOS', label: '🇸🇴 SOS' },
+  { code: 'KMF', label: '🇰🇲 KMF' },
+  { code: 'ETB', label: '🇪🇹 ETB' },
+  { code: 'USD', label: '🇺🇸 USD' },
+  { code: 'GBP', label: '🇬🇧 GBP' },
+  { code: 'EUR', label: '🇪🇺 EUR' },
+]
+
 type ExperienceEntryForm = { country: string; years: string }
 
 const UNCERTAIN_FIELD_CLASS = 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
@@ -1309,11 +1337,13 @@ const EditCandidate = () => {
                             <select
                               value={formData.monthly_salary_currency}
                               onChange={(e) => handleFieldChange('monthly_salary_currency', e.target.value)}
-                              className="w-28 px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 border-gray-300 dark:border-gray-600"
+                              className="w-36 px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 h-12 border-gray-300 dark:border-gray-600"
                             >
-                              <option value="ETB">ETB</option>
-                              <option value="USD">USD</option>
-                              <option value="EUR">EUR</option>
+                              {SALARY_CURRENCIES.map((currency) => (
+                                <option key={currency.code} value={currency.code}>
+                                  {currency.label}
+                                </option>
+                              ))}
                             </select>
                             <div className="flex-1">
                               <Input
