@@ -244,7 +244,7 @@ router.get('/:candidateId', async (req, res) => {
 })
 
 router.post('/', validateSession, (req: Request, res: Response, next) => {
-  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }])(req, res, (err) => {
+  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }, { name: 'introVideo', maxCount: 1 }])(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message })
     next()
   })
@@ -346,7 +346,7 @@ router.post('/', validateSession, (req: Request, res: Response, next) => {
 })
 
 router.put('/:candidateId', validateSession, (req: Request, res: Response, next) => {
-  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }])(req, res, (err) => {
+  upload.fields([{ name: 'profilePicture', maxCount: 1 }, { name: 'resume', maxCount: 1 }, { name: 'passport', maxCount: 1 }, { name: 'introVideo', maxCount: 1 }])(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message })
     next()
   })
