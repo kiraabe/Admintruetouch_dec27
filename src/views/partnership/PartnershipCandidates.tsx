@@ -48,6 +48,8 @@ interface Candidate {
   contracted_person_title: string | null
   contracted_person_address: string | null
   contracted_person_phone: string | null
+  number_of_children: number | null
+  intro_video: string | null
   status: string | null
   created_at: Date
   updated_at: Date
@@ -693,6 +695,28 @@ const PartnershipCandidates = () => {
                     <div>
                       <dt className="text-xs text-gray-500">Salary</dt>
                       <dd className="text-gray-900 dark:text-gray-100">{candidate.monthly_salary ? `${candidate.monthly_salary} ${candidate.monthly_salary_currency || 'ETB'}` : '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-gray-500">Number of Children</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">{candidate.number_of_children ?? '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-gray-500">Intro Video</dt>
+                      <dd className="text-gray-900 dark:text-gray-100">
+                        {candidate.intro_video ? (
+                          <a
+                            href={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-primary underline"
+                          >
+                            Watch video
+                          </a>
+                        ) : (
+                          '-'
+                        )}
+                      </dd>
                     </div>
                   </dl>
                 </div>
