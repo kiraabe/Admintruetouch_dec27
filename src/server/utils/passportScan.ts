@@ -374,13 +374,19 @@ function toIsoCalendarDate(year: number, month: number, day: number): string | n
   return `${year}-${pad(month)}-${pad(day)}`
 }
 
+function toFullYear(digits: string): number {
+  if (digits.length === 4) return Number(digits)
+  const year = 2000 + Number(digits)
+  return year > new Date().getUTCFullYear() ? year - 100 : year
+}
+
 function parseDateText(text: string): string | null {
-  const named = text.match(/(\d{1,2})[\s./-]+([A-Za-z]{3})[A-Za-z]*\.?[\s./-]+(\d{4})/)
+  const named = text.match(/(\d{1,2})[\s./-]+([A-Za-z]{3})[A-Za-z]*\.?[\s./-]+(\d{4}|\d{2})\b/)
   if (named && MONTHS[named[2].toLowerCase()]) {
-    return toIsoCalendarDate(Number(named[3]), MONTHS[named[2].toLowerCase()], Number(named[1]))
+    return toIsoCalendarDate(toFullYear(named[3]), MONTHS[named[2].toLowerCase()], Number(named[1]))
   }
-  const numeric = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/)
-  if (numeric) return toIsoCalendarDate(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]))
+  const numeric = text.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/)
+  if (numeric) return toIsoCalendarDate(toFullYear(numeric[3]), Number(numeric[2]), Number(numeric[1]))
   return null
 }
 
