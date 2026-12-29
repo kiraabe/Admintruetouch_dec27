@@ -12,6 +12,7 @@ export interface Candidate {
   phone_number: string | null
   password_hash: string | null
   profile_picture: string | null
+  intro_video: string | null
   gender: string | null
   age: number | null
   date_of_birth: string | null

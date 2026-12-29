@@ -36,10 +36,11 @@ const router = Router()
 const uploadsBaseDir = path.join(process.cwd(), 'uploads')
 const profilePicturesDir = path.join(uploadsBaseDir, 'candidates', 'profile_pictures')
 const cvsDir = path.join(uploadsBaseDir, 'candidates', 'cvs')
+const introVideosDir = path.join(uploadsBaseDir, 'candidates', 'intro_videos')
 // Kept outside uploads/ because that directory is served without authentication.
 const passportsDir = path.join(process.cwd(), 'private', 'passports')
 
-;[profilePicturesDir, cvsDir, passportsDir].forEach(dir => {
+;[profilePicturesDir, cvsDir, introVideosDir, passportsDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true })
   }
@@ -88,7 +89,13 @@ const isPassportMimeType = (mimetype: string) => mimetype === 'image/jpeg' || mi
 
 const candidateFileStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, file.fieldname === 'passport' ? passportsDir : profilePicturesDir)
+    if (file.fieldname === 'passport') {
+      cb(null, passportsDir)
+    } else if (file.fieldname === 'introVideo') {
+      cb(null, introVideosDir)
+    } else {
+      cb(null, profilePicturesDir)
+    }
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9)
@@ -97,14 +104,16 @@ const candidateFileStorage = multer.diskStorage({
       return
     }
     const ext = path.extname(file.originalname)
-    const name = file.fieldname === 'profilePicture' ? 'profile' : 'resume'
+    const name = file.fieldname === 'profilePicture' ? 'profile' : file.fieldname === 'introVideo' ? 'intro' : 'resume'
     cb(null, `${name}-${uniqueSuffix}${ext}`)
   },
 })
 
+const INTRO_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
+
 const upload = multer({
   storage: candidateFileStorage,
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.fieldname === 'passport') {
       if (isPassportMimeType(file.mimetype)) {
@@ -117,6 +126,12 @@ const upload = multer({
         cb(null, true)
       } else {
         cb(new Error('Profile picture must be an image file'))
+      }
+    } else if (file.fieldname === 'introVideo') {
+      if (INTRO_VIDEO_TYPES.includes(file.mimetype)) {
+        cb(null, true)
+      } else {
+        cb(new Error('Intro video must be MP4, WebM, or MOV'))
       }
     } else if (file.fieldname === 'resume') {
       const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain']
@@ -165,6 +180,11 @@ async function isJpegOrPngFile(file: File): Promise<boolean> {
 async function removePassportFile(filename: string | null | undefined): Promise<void> {
   if (!filename) return
   await fs.promises.unlink(path.join(passportsDir, path.basename(filename))).catch(() => undefined)
+}
+
+async function removeIntroVideoFile(filename: string | null | undefined): Promise<void> {
+  if (!filename) return
+  await fs.promises.unlink(path.join(introVideosDir, path.basename(filename))).catch(() => undefined)
 }
 
 router.get('/', async (req, res) => {
@@ -230,20 +250,24 @@ router.post('/', validateSession, (req: Request, res: Response, next) => {
   })
 }, async (req: Request, res: Response) => {
   const passportFile = (req.files as any)?.passport?.[0] as File | undefined
+  const introVideoFile = (req.files as any)?.introVideo?.[0] as File | undefined
   try {
     const files = req.files as any
     const data: any = { ...req.body }
     delete data.passport_image
     delete data.passport_removed
+    delete data.intro_video
 
     if (!passportFile || !(await isJpegOrPngFile(passportFile))) {
       await removePassportFile(passportFile?.filename)
+      await removeIntroVideoFile(introVideoFile?.filename)
       return res.status(400).json({ success: false, error: 'A JPG or PNG passport image is required' })
     }
     data.passport_image = passportFile.filename
 
     if (data.passport_number && (await findCandidateIdByPassportNumber(data.passport_number))) {
       await removePassportFile(passportFile.filename)
+      await removeIntroVideoFile(introVideoFile?.filename)
       return res.status(409).json({ success: false, error: PASSPORT_DUPLICATE_MESSAGE })
     }
 
@@ -253,6 +277,10 @@ router.post('/', validateSession, (req: Request, res: Response, next) => {
       console.log('[CANDIDATE CREATE] Saving profile_picture filename:', file.filename)
     } else if (data.profile_picture) {
       console.log('[CANDIDATE CREATE] Keeping existing profile_picture:', data.profile_picture)
+    }
+
+    if (introVideoFile) {
+      data.intro_video = introVideoFile.filename
     }
 
     if (files?.resume?.[0]) {
@@ -309,6 +337,7 @@ router.post('/', validateSession, (req: Request, res: Response, next) => {
     res.status(201).json({ success: true, data: candidate })
   } catch (error) {
     await removePassportFile(passportFile?.filename)
+    await removeIntroVideoFile(introVideoFile?.filename)
     console.error('Error creating candidate:', error)
     const message = error instanceof Error ? error.message : 'Failed to create candidate'
     const statusCode = message.includes('required') ? 400 : 500
@@ -324,11 +353,13 @@ router.put('/:candidateId', validateSession, (req: Request, res: Response, next)
 }, async (req: Request, res: Response) => {
   const passportFile = (req.files as any)?.passport?.[0] as File | undefined
   const removePassport = req.body.passport_removed === 'true'
+  const introVideoFile = (req.files as any)?.introVideo?.[0] as File | undefined
   try {
     const files = req.files as any
     const data: any = { ...req.body }
     delete data.passport_image
     delete data.passport_removed
+    delete data.intro_video
 
     if (passportFile) {
       if (!(await isJpegOrPngFile(passportFile))) {
@@ -342,10 +373,11 @@ router.put('/:candidateId', validateSession, (req: Request, res: Response, next)
 
     if (data.passport_number && (await findCandidateIdByPassportNumber(data.passport_number, req.params.candidateId))) {
       await removePassportFile(passportFile?.filename)
+      await removeIntroVideoFile(introVideoFile?.filename)
       return res.status(409).json({ success: false, error: PASSPORT_DUPLICATE_MESSAGE })
     }
 
-    const previous = passportFile || removePassport ? await getCandidateById(req.params.candidateId) : null
+    const previous = passportFile || removePassport || introVideoFile ? await getCandidateById(req.params.candidateId) : null
 
     if (files?.profilePicture?.[0]) {
       const file = files.profilePicture[0]
@@ -353,6 +385,10 @@ router.put('/:candidateId', validateSession, (req: Request, res: Response, next)
       console.log('[CANDIDATE UPDATE] Saving profile_picture filename:', file.filename)
     } else if (data.profile_picture) {
       console.log('[CANDIDATE UPDATE] Keeping existing profile_picture:', data.profile_picture)
+    }
+
+    if (introVideoFile) {
+      data.intro_video = introVideoFile.filename
     }
 
     if (files?.resume?.[0]) {
@@ -371,14 +407,19 @@ router.put('/:candidateId', validateSession, (req: Request, res: Response, next)
     const candidate = await updateCandidate(req.params.candidateId, data)
     if (!candidate) {
       await removePassportFile(passportFile?.filename)
+      await removeIntroVideoFile(introVideoFile?.filename)
       return res.status(404).json({ success: false, error: 'Candidate not found' })
     }
     if (previous?.passport_image && previous.passport_image !== candidate.passport_image) {
       await removePassportFile(previous.passport_image)
     }
+    if (previous?.intro_video && previous.intro_video !== candidate.intro_video) {
+      await removeIntroVideoFile(previous.intro_video)
+    }
     res.json({ success: true, data: candidate })
   } catch (error) {
     await removePassportFile(passportFile?.filename)
+    await removeIntroVideoFile(introVideoFile?.filename)
     console.error('Error updating candidate:', error)
     const message = error instanceof Error ? error.message : 'Failed to update candidate'
     res.status(500).json({ success: false, error: message })

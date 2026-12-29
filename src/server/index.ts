@@ -677,7 +677,8 @@ async function startServer() {
             ADD COLUMN IF NOT EXISTS contracted_person_address VARCHAR(255),
             ADD COLUMN IF NOT EXISTS contracted_person_phone VARCHAR(255),
             ADD COLUMN IF NOT EXISTS experience VARCHAR(50),
-            ADD COLUMN IF NOT EXISTS experience_entries JSONB
+            ADD COLUMN IF NOT EXISTS experience_entries JSONB,
+            ADD COLUMN IF NOT EXISTS intro_video VARCHAR(255)
         `)
 
         await pool.query(`

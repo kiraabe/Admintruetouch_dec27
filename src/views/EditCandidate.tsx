@@ -45,6 +45,7 @@ interface Candidate {
   experience_entries: { country: string; years: number }[] | null
   status: string | null
   profile_picture: string | null
+  intro_video: string | null
   created_at: Date
   updated_at: Date
 }
@@ -93,6 +94,8 @@ const PASSPORT_NUMBER_REGEX = /^[A-Z0-9]{1,9}$/
 const PASSPORT_NUMBER_ERROR = 'Invalid passport number. Use 1-9 letters or digits'
 const PASSPORT_TYPES = ['image/jpeg', 'image/png']
 const PASSPORT_MAX_SIZE = 10 * 1024 * 1024
+const INTRO_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
+const INTRO_VIDEO_MAX_SIZE = 20 * 1024 * 1024
 const SALARY_CURRENCIES = [
   { code: 'SAR', label: '🇸🇦 SAR' },
   { code: 'AED', label: '🇦🇪 AED' },
@@ -161,6 +164,7 @@ const EditCandidate = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [profilePicturePreview, setProfilePicturePreview] = useState('')
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
+  const [introVideoFile, setIntroVideoFile] = useState<File | null>(null)
   const [filteredLocations, setFilteredLocations] = useState<string[]>([])
   const [locationSuggestions, setLocationSuggestions] = useState<Array<{ display_name: string; place_id: number }>>([])
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false)
@@ -674,6 +678,21 @@ const EditCandidate = () => {
     }
   }
 
+  const handleIntroVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!INTRO_VIDEO_TYPES.includes(file.type)) {
+      notify.error('Invalid File', 'Intro video must be an MP4, WebM, or MOV file')
+      return
+    }
+    if (file.size > INTRO_VIDEO_MAX_SIZE) {
+      notify.error('Invalid File', 'Intro video must be 20MB or less')
+      return
+    }
+    setIntroVideoFile(file)
+  }
+
   const handleExperienceChange = (value: string) => {
     markFieldEdited('experience')
     setFormData({ ...formData, experience: value })
@@ -833,6 +852,10 @@ const EditCandidate = () => {
       if (profilePicture) {
         const uploadResult = await uploadCandidateProfilePicture(profilePicture)
         formDataToSend.append('profile_picture', uploadResult.filename)
+      }
+
+      if (introVideoFile) {
+        formDataToSend.append('introVideo', introVideoFile)
       }
 
       if (isNewCandidate) {
@@ -1648,6 +1671,47 @@ const EditCandidate = () => {
                         {fieldErrors.profile_picture && (
                           <p className="text-red-600 dark:text-red-400 text-xs mt-2">{fieldErrors.profile_picture}</p>
                         )}
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* Intro Video Section */}
+                  <Card className="card-border">
+                    <div className="card-body">
+                      <h4 className="mb-6 font-semibold">Intro Video</h4>
+                      <div className="bg-gray-100 dark:bg-gray-700 rounded-lg text-center p-4">
+                        {introVideoFile ? (
+                          <p className="text-sm mb-4 break-all">{introVideoFile.name}</p>
+                        ) : candidate?.intro_video ? (
+                          <a
+                            href={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sm mb-4 inline-block underline"
+                          >
+                            View current intro video
+                          </a>
+                        ) : (
+                          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">No intro video uploaded</p>
+                        )}
+                        <div className="upload">
+                          <input
+                            type="file"
+                            accept="video/mp4,video/webm,video/quicktime"
+                            onChange={handleIntroVideoChange}
+                            className="hidden"
+                            id="introVideoInput"
+                          />
+                          <label htmlFor="introVideoInput">
+                            <Button
+                              type="button"
+                              onClick={() => document.getElementById('introVideoInput')?.click()}
+                            >
+                              Upload Video
+                            </Button>
+                          </label>
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">MP4, WebM or MOV, max 20 MB</p>
                       </div>
                     </div>
                   </Card>
