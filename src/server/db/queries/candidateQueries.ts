@@ -27,6 +27,12 @@ export interface Candidate {
   current_location: string | null
   resume_url: string | null
   medical_status: string | null
+  weight: string | null
+  height: string | null
+  contracted_person_name: string | null
+  contracted_person_title: string | null
+  contracted_person_address: string | null
+  contracted_person_phone: string | null
   status: string | null
   created_at: Date
   updated_at: Date

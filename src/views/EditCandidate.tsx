@@ -32,6 +32,12 @@ interface Candidate {
   city: string | null
   current_location: string | null
   medical_status: string | null
+  weight: string | null
+  height: string | null
+  contracted_person_name: string | null
+  contracted_person_title: string | null
+  contracted_person_address: string | null
+  contracted_person_phone: string | null
   status: string | null
   profile_picture: string | null
   created_at: Date
@@ -158,6 +164,12 @@ const EditCandidate = () => {
     city: '',
     current_location: '',
     medical_status: '',
+    weight: '',
+    height: '',
+    contracted_person_name: '',
+    contracted_person_title: '',
+    contracted_person_address: '',
+    contracted_person_phone: '',
   })
 
   const formDataRef = useRef(formData)
@@ -211,6 +223,12 @@ const EditCandidate = () => {
           city: cand.city || '',
           current_location: cand.current_location || '',
           medical_status: cand.medical_status || '',
+          weight: cand.weight ?? '',
+          height: cand.height ?? '',
+          contracted_person_name: cand.contracted_person_name || '',
+          contracted_person_title: cand.contracted_person_title || '',
+          contracted_person_address: cand.contracted_person_address || '',
+          contracted_person_phone: cand.contracted_person_phone || '',
         })
 
         if (cand.skill_level) {
@@ -668,6 +686,14 @@ const EditCandidate = () => {
 
     if (!formData.current_location) {
       newErrors.current_location = 'Current location is required'
+    }
+
+    if (formData.weight && !(Number(formData.weight) > 0)) {
+      newErrors.weight = 'Weight must be a positive number'
+    }
+
+    if (formData.height && !(Number(formData.height) > 0)) {
+      newErrors.height = 'Height must be a positive number'
     }
 
     if (!profilePicture && !profilePicturePreview) {
@@ -1181,6 +1207,38 @@ const EditCandidate = () => {
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.language_skills}</p>
                           )}
                         </div>
+
+                        <div>
+                          <label className="form-label mb-2">Weight (kg)</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={formData.weight}
+                            onChange={(e) => handleFieldChange('weight', e.target.value)}
+                            placeholder="e.g. 60"
+                            className={fieldErrors.weight ? 'border-red-500' : ''}
+                          />
+                          {fieldErrors.weight && (
+                            <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.weight}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Height (cm)</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={formData.height}
+                            onChange={(e) => handleFieldChange('height', e.target.value)}
+                            placeholder="e.g. 165"
+                            className={fieldErrors.height ? 'border-red-500' : ''}
+                          />
+                          {fieldErrors.height && (
+                            <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.height}</p>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Card>
@@ -1317,6 +1375,55 @@ const EditCandidate = () => {
                           {fieldErrors.current_location && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.current_location}</p>
                           )}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* Person Contracted Section */}
+                  <Card className="card-border">
+                    <div className="card-body">
+                      <h4 className="mb-6 font-semibold">Person Contracted at the Time of the Accident</h4>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="form-label mb-2">Full Name</label>
+                          <Input
+                            value={formData.contracted_person_name}
+                            onChange={(e) => handleFieldChange('contracted_person_name', e.target.value)}
+                            placeholder="Full name"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Title</label>
+                          <Input
+                            value={formData.contracted_person_title}
+                            onChange={(e) => handleFieldChange('contracted_person_title', e.target.value)}
+                            placeholder="Title"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="form-label mb-2">Address</label>
+                          <Input
+                            value={formData.contracted_person_address}
+                            onChange={(e) => handleFieldChange('contracted_person_address', e.target.value)}
+                            placeholder="Address"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Phone No</label>
+                          <Input
+                            type="tel"
+                            value={formData.contracted_person_phone}
+                            onChange={(e) => handleFieldChange('contracted_person_phone', e.target.value)}
+                            placeholder="Phone number"
+                            maxLength={255}
+                          />
                         </div>
                       </div>
                     </div>

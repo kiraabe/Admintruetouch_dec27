@@ -654,6 +654,19 @@ async function startServer() {
         await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS passport_image VARCHAR(255)`,
         )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS weight NUMERIC(5,1)`,
+        )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS height NUMERIC(5,1)`,
+        )
+        await pool.query(`
+          ALTER TABLE candidates
+            ADD COLUMN IF NOT EXISTS contracted_person_name VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS contracted_person_title VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS contracted_person_address VARCHAR(255),
+            ADD COLUMN IF NOT EXISTS contracted_person_phone VARCHAR(255)
+        `)
 
         try {
             await pool.query(
