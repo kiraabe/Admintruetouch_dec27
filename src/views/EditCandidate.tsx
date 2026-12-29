@@ -1465,54 +1465,6 @@ const EditCandidate = () => {
                     </div>
                   </Card>
 
-                  {/* Person Contracted Section */}
-                  <Card className="card-border">
-                    <div className="card-body">
-                      <h4 className="mb-6 font-semibold">Person Contracted at the Time of the Accident</h4>
-                      <div className="grid md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="form-label mb-2">Full Name</label>
-                          <Input
-                            value={formData.contracted_person_name}
-                            onChange={(e) => handleFieldChange('contracted_person_name', e.target.value)}
-                            placeholder="Full name"
-                            maxLength={255}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="form-label mb-2">Title</label>
-                          <Input
-                            value={formData.contracted_person_title}
-                            onChange={(e) => handleFieldChange('contracted_person_title', e.target.value)}
-                            placeholder="Title"
-                            maxLength={255}
-                          />
-                        </div>
-
-                        <div className="md:col-span-2">
-                          <label className="form-label mb-2">Address</label>
-                          <Input
-                            value={formData.contracted_person_address}
-                            onChange={(e) => handleFieldChange('contracted_person_address', e.target.value)}
-                            placeholder="Address"
-                            maxLength={255}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="form-label mb-2">Phone No</label>
-                          <Input
-                            type="tel"
-                            value={formData.contracted_person_phone}
-                            onChange={(e) => handleFieldChange('contracted_person_phone', e.target.value)}
-                            placeholder="Phone number"
-                            maxLength={255}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
                 </div>
 
                 {/* Right Column - Image & Account Settings */}
@@ -1568,6 +1520,55 @@ const EditCandidate = () => {
                         {fieldErrors.profile_picture && (
                           <p className="text-red-600 dark:text-red-400 text-xs mt-2">{fieldErrors.profile_picture}</p>
                         )}
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* Person Contracted Section */}
+                  <Card className="card-border">
+                    <div className="card-body">
+                      <h4 className="mb-6 font-semibold">Person Contracted at the Time of the Accident</h4>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="form-label mb-2">Full Name</label>
+                          <Input
+                            value={formData.contracted_person_name}
+                            onChange={(e) => handleFieldChange('contracted_person_name', e.target.value)}
+                            placeholder="Full name"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Title</label>
+                          <Input
+                            value={formData.contracted_person_title}
+                            onChange={(e) => handleFieldChange('contracted_person_title', e.target.value)}
+                            placeholder="Title"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Address</label>
+                          <Input
+                            value={formData.contracted_person_address}
+                            onChange={(e) => handleFieldChange('contracted_person_address', e.target.value)}
+                            placeholder="Address"
+                            maxLength={255}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="form-label mb-2">Phone No</label>
+                          <Input
+                            type="tel"
+                            value={formData.contracted_person_phone}
+                            onChange={(e) => handleFieldChange('contracted_person_phone', e.target.value)}
+                            placeholder="Phone number"
+                            maxLength={255}
+                          />
+                        </div>
                       </div>
                     </div>
                   </Card>
