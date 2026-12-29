@@ -402,8 +402,8 @@ function findIssueDate(text: string): string | null {
 
 async function readIssueDate(image: Buffer, rotation: number): Promise<PassportScanField> {
   const source = await Jimp.read(image)
-  const scale = Math.min(1, 2400 / Math.max(source.bitmap.width, source.bitmap.height))
-  if (scale < 1) source.scale(scale)
+  const scale = 2400 / Math.max(source.bitmap.width, source.bitmap.height)
+  if (scale !== 1) source.scale(scale)
   source.greyscale()
   const page = source.clone()
   if (rotation) page.rotate(rotation)
