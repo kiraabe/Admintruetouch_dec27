@@ -569,7 +569,7 @@ const PartnershipCandidates = () => {
         ) : filteredCandidates.length === 0 ? (
           <div className="py-8 text-center text-gray-500">No candidates found</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
             {filteredCandidates.map((candidate) => {
               const isAvailable = candidate.status?.toLowerCase() === 'available'
               const isSelected = selectedCandidates.includes(candidate.candidate_id)
@@ -577,7 +577,7 @@ const PartnershipCandidates = () => {
                 <div
                   key={candidate.candidate_id}
                   onClick={() => isAvailable && handleSelectCandidate(candidate.candidate_id, !isSelected)}
-                  className={`flex flex-col gap-4 rounded-xl border p-4 transition-colors ${
+                  className={`flex min-w-0 flex-col gap-4 rounded-xl border p-4 transition-colors ${
                     isAvailable ? 'cursor-pointer hover:border-primary' : ''
                   } ${
                     isSelected
@@ -603,22 +603,22 @@ const PartnershipCandidates = () => {
                         }}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold truncate">{candidate.name}</p>
-                        <p className="text-xs text-gray-500 truncate">{candidate.job_category || '-'}</p>
+                        <p className="font-semibold break-words">{candidate.name}</p>
+                        <p className="text-xs text-gray-500 break-words">{candidate.job_category || '-'}</p>
+                        <span className={`mt-1 inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                          candidate.status === 'available'
+                            ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
+                            : candidate.status === 'processing'
+                            ? 'bg-blue-200 text-blue-900 dark:bg-blue-900 dark:text-blue-200'
+                            : candidate.status === 'employee'
+                            ? 'bg-purple-200 text-purple-900 dark:bg-purple-900 dark:text-purple-200'
+                            : 'bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-300'
+                        }`}>
+                          {candidate.status || 'Unknown'}
+                        </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                        candidate.status === 'available'
-                          ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
-                          : candidate.status === 'processing'
-                          ? 'bg-blue-200 text-blue-900 dark:bg-blue-900 dark:text-blue-200'
-                          : candidate.status === 'employee'
-                          ? 'bg-purple-200 text-purple-900 dark:bg-purple-900 dark:text-purple-200'
-                          : 'bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-300'
-                      }`}>
-                        {candidate.status || 'Unknown'}
-                      </span>
                       <Dropdown
                         renderTitle={
                           <button className="inline-flex items-center justify-center px-2 py-1 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 rounded transition-colors" title="Actions">
