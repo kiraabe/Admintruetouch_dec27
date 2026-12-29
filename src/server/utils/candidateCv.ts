@@ -255,6 +255,7 @@ export async function generateCandidateCv(candidate: Candidate, photosDir: strin
       ['Gender', clean(candidate.gender)],
       ['Nationality', clean(candidate.nationality)],
       ['Marital status', clean(candidate.marital_status)],
+      ['Number of children', candidate.number_of_children != null ? String(candidate.number_of_children) : ''],
       ['Religion', clean(candidate.religion)],
       ['Passport number', clean(candidate.passport_number)],
       ['Passport issue', formatDate(candidate.passport_issue_date)],
