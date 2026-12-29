@@ -24,6 +24,7 @@ interface Candidate {
   nationality: string | null
   religion: string | null
   marital_status: string | null
+  number_of_children: number | null
   job_category: string | null
   skill_level: string | null
   education_level: string | null
@@ -197,6 +198,7 @@ const EditCandidate = () => {
     nationality: '',
     religion: '',
     marital_status: '',
+    number_of_children: '',
     job_category: '',
     skill_level: '',
     education_level: '',
@@ -264,6 +266,7 @@ const EditCandidate = () => {
           nationality: cand.nationality || '',
           religion: cand.religion || '',
           marital_status: cand.marital_status || '',
+          number_of_children: String(cand.number_of_children ?? ''),
           job_category: cand.job_category || '',
           skill_level: cand.skill_level || '',
           education_level: cand.education_level || '',
@@ -763,6 +766,10 @@ const EditCandidate = () => {
       newErrors.marital_status = 'Marital status is required'
     }
 
+    if (formData.number_of_children && !/^\d{1,2}$/.test(formData.number_of_children)) {
+      newErrors.number_of_children = 'Number of children must be a whole number from 0 to 99'
+    }
+
     if (!formData.job_category) {
       newErrors.job_category = 'Job category is required'
     }
@@ -829,6 +836,11 @@ const EditCandidate = () => {
           formDataToSend.append(key, String(value).substring(0, 255))
         }
       })
+
+      // Sent even when blank so that clearing a saved value persists
+      if (!isNewCandidate && formData.number_of_children === '') {
+        formDataToSend.append('number_of_children', '')
+      }
 
       const experienceToSend = formData.experience === 'With experience'
         ? experienceEntries.map((entry) => ({ country: entry.country.trim(), years: Number(entry.years) }))
@@ -1231,6 +1243,24 @@ const EditCandidate = () => {
                           </select>
                           {fieldErrors.marital_status && (
                             <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.marital_status}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label htmlFor="number_of_children" className="form-label mb-2">Number of Children</label>
+                          <Input
+                            id="number_of_children"
+                            type="number"
+                            min={0}
+                            max={99}
+                            step={1}
+                            value={formData.number_of_children}
+                            onChange={(e) => setFormData({ ...formData, number_of_children: e.target.value })}
+                            placeholder="0"
+                            className={fieldErrors.number_of_children ? 'border-red-500' : ''}
+                          />
+                          {fieldErrors.number_of_children && (
+                            <p className="text-red-600 dark:text-red-400 text-xs mt-1">{fieldErrors.number_of_children}</p>
                           )}
                         </div>
 

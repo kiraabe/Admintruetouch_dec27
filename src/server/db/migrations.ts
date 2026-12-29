@@ -92,6 +92,9 @@ async function runMigrations() {
         await pool.query(
             `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS height NUMERIC(5,1)`,
         )
+        await pool.query(
+            `ALTER TABLE candidates ADD COLUMN IF NOT EXISTS number_of_children SMALLINT`,
+        )
         await pool.query(`
           ALTER TABLE candidates
             ADD COLUMN IF NOT EXISTS contracted_person_name VARCHAR(255),

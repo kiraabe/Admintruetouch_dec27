@@ -19,6 +19,7 @@ export interface Candidate {
   nationality: string | null
   religion: string | null
   marital_status: string | null
+  number_of_children?: number | null
   job_category: string | null
   skill_level: string | null
   education_level: string | null

@@ -360,6 +360,7 @@ router.put('/:candidateId', validateSession, (req: Request, res: Response, next)
     delete data.passport_image
     delete data.passport_removed
     delete data.intro_video
+    if (data.number_of_children === '') data.number_of_children = null
 
     if (passportFile) {
       if (!(await isJpegOrPngFile(passportFile))) {
