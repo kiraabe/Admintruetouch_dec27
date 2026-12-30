@@ -61,6 +61,12 @@ export const protectedRoutes: Routes = [
         authority: [],
     },
     {
+        key: 'employeeRequestPage',
+        path: '/employee-request/:requestType/:requestId/:view',
+        component: lazy(() => import('@/views/EmployeeRequest')),
+        authority: [],
+    },
+    {
         key: 'employeeRequest',
         path: '/employee-request',
         component: lazy(() => import('@/views/EmployeeRequest')),

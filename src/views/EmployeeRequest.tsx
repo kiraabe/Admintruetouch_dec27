@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
@@ -71,13 +72,14 @@ const cleanSkillLevel = (text: string | undefined): string => {
 }
 
 const EmployeeRequest = () => {
+  const navigate = useNavigate()
+  const { requestType, requestId, view } = useParams<{ requestType?: string; requestId?: string; view?: string }>()
   const [requests, setRequests] = useState<EmployeeRequest[]>([])
   const [filteredRequests, setFilteredRequests] = useState<EmployeeRequest[]>([])
   const [selectedRequests, setSelectedRequests] = useState<string[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(false)
   const [showFilterModal, setShowFilterModal] = useState(false)
-  const [showDetailsModal, setShowDetailsModal] = useState(false)
   const [selectedRequest, setSelectedRequest] = useState<EmployeeRequest | null>(null)
   const [requestStatusBeforeEdit, setRequestStatusBeforeEdit] = useState<string | null>(null)
   const [filters, setFilters] = useState<Partial<EmployeeRequest>>({})
@@ -85,7 +87,6 @@ const EmployeeRequest = () => {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
   const [activeTab, setActiveTab] = useState<'all' | 'standard' | 'special'>('standard')
   const [activeStatus, setActiveStatus] = useState<string | null>('All')
-  const [showCandidateModal, setShowCandidateModal] = useState(false)
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [selectedCandidates, setSelectedCandidates] = useState<string[]>([])
   const [candidateSearchTerm, setCandidateSearchTerm] = useState('')
@@ -102,6 +103,39 @@ const EmployeeRequest = () => {
     setRequests([])
     fetchRequests(1)
   }, [activeTab])
+
+  useEffect(() => {
+    if (!requestId || !requestType || (view !== 'details' && view !== 'candidates')) return
+
+    const normalizedType = requestType === 'standard' ? 'Standard' : 'Special'
+    const tab = normalizedType.toLowerCase() as 'standard' | 'special'
+    setActiveTab(tab)
+
+    ApiService.fetchDataWithAxios<any>({ url: `/${tab}-requests/${requestId}` })
+      .then((data) => {
+        if (!data.success || !data.data) {
+          notify.error('Error', 'Request not found')
+          navigate('/employee-request')
+          return
+        }
+
+        const request = { ...data.data, request_type: normalizedType }
+        if (view === 'details') {
+          setSelectedRequest(request)
+          setRequestStatusBeforeEdit(request.status)
+        } else {
+          setCurrentStandardRequest(request)
+          setCandidates(request.candidates || [])
+          setSelectedCandidates([])
+          setCandidateSearchTerm('')
+        }
+      })
+      .catch((error) => {
+        console.error('Error loading employee request page:', error)
+        notify.error('Fetch Error', 'Failed to load request')
+        navigate('/employee-request')
+      })
+  }, [requestId, requestType, view, navigate])
 
   useEffect(() => {
     fetchRequests(currentPage)
@@ -302,7 +336,6 @@ const EmployeeRequest = () => {
 
       fetchRequests(currentPage)
       notify.success('Success', 'Request updated successfully')
-      setShowDetailsModal(false)
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'An unexpected error occurred'
       console.error('Error updating request:', error)
@@ -310,30 +343,8 @@ const EmployeeRequest = () => {
     }
   }
 
-  const fetchCandidates = async (request: EmployeeRequest) => {
-    try {
-      const data = await ApiService.fetchDataWithAxios<any>({
-        url: activeTab === 'standard'
-          ? `/standard-requests/${request.request_id}`
-          : `/special-requests/${request.request_id}`,
-      })
-      if (data.success && data.data?.candidates) {
-        setCandidates(data.data.candidates)
-      } else {
-        setCandidates([])
-      }
-    } catch (error) {
-      console.error('Error fetching candidates:', error)
-      notify.error('Fetch Error', 'Failed to load candidates')
-    }
-  }
-
   const handleOpenCandidateModal = (request: EmployeeRequest) => {
-    setCurrentStandardRequest(request)
-    setSelectedCandidates([])
-    setCandidateSearchTerm('')
-    fetchCandidates(request)
-    setShowCandidateModal(true)
+    navigate(`/employee-request/standard/${request.request_id}/candidates`)
   }
 
   const handleSelectCandidate = (candidateId: string, checked: boolean) => {
@@ -414,7 +425,7 @@ const EmployeeRequest = () => {
       }
 
       notify.success('Success', `${selectedCandidates.length} candidates selected and status updated to "employee"`)
-      setShowCandidateModal(false)
+      navigate('/employee-request')
       fetchRequests(currentPage)
     } catch (error) {
       console.error('Error:', error)
@@ -484,28 +495,9 @@ const EmployeeRequest = () => {
     a.click()
   }
 
-  const handleViewDetails = async (request: EmployeeRequest) => {
-    let requestWithCandidates = request
-
-    if (request.request_type === 'Standard') {
-      try {
-        const data = await ApiService.fetchDataWithAxios<any>({
-          method: 'GET',
-          url: `/standard-requests/${request.request_id}`,
-        })
-        requestWithCandidates = {
-          ...request,
-          candidates: data.data?.candidates || [],
-        }
-      } catch (error) {
-        console.error('Error loading request candidates:', error)
-        notify.error('Fetch Error', 'Failed to load request candidates')
-      }
-    }
-
-    setSelectedRequest(requestWithCandidates)
-    setRequestStatusBeforeEdit(request.status)
-    setShowDetailsModal(true)
+  const handleViewDetails = (request: EmployeeRequest) => {
+    const type = request.request_type === 'Standard' ? 'standard' : 'special'
+    navigate(`/employee-request/${type}/${request.request_id}/details`)
   }
 
   const handleSelectAll = (checked: boolean) => {
@@ -541,7 +533,7 @@ const EmployeeRequest = () => {
     }
   }
 
-  if (showDetailsModal && selectedRequest) {
+  if (view === 'details' && selectedRequest) {
     return (
       <Card>
         <div className="space-y-6">
@@ -552,8 +544,8 @@ const EmployeeRequest = () => {
             </div>
             <Button
               onClick={() => {
-                setShowDetailsModal(false)
                 setRequestStatusBeforeEdit(null)
+                navigate('/employee-request')
               }}
             >
               Back to Requests
@@ -577,6 +569,37 @@ const EmployeeRequest = () => {
               </div>
             ))}
           </div>
+
+          {selectedRequest.request_type === 'Special' && (
+            <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-5">
+              <h4 className="font-semibold">Special Request Details</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  ['Salary Range', selectedRequest.salary_range],
+                  ['Work City', selectedRequest.work_city],
+                  ['Urgency', selectedRequest.urgency],
+                  ['Required Skills', selectedRequest.required_skills],
+                ].filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+                    <label className="form-label">{label}</label>
+                    <p className="text-gray-700 dark:text-gray-300">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {selectedRequest.requirements && (
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+              <label className="form-label">Requirements</label>
+              <p className="text-gray-700 dark:text-gray-300">{selectedRequest.requirements}</p>
+            </div>
+          )}
+          {selectedRequest.notes && (
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+              <label className="form-label">Notes</label>
+              <p className="text-gray-700 dark:text-gray-300">{selectedRequest.notes}</p>
+            </div>
+          )}
 
           {selectedRequest.candidates && selectedRequest.candidates.length > 0 ? (
             <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
@@ -631,7 +654,7 @@ const EmployeeRequest = () => {
 
   return (
     <Card>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" hidden={view === 'candidates' || view === 'details'}>
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <h3 className="text-xl font-bold">Employee Requests</h3>
@@ -995,6 +1018,10 @@ const EmployeeRequest = () => {
         </div>
       </div>
 
+      {view === 'details' && !selectedRequest && (
+        <p className="py-8 text-center text-gray-500">Loading request...</p>
+      )}
+
       {/* Filter Modal */}
       <Dialog isOpen={showFilterModal} onClose={() => setShowFilterModal(false)}>
         <div className="mb-4">
@@ -1059,11 +1086,8 @@ const EmployeeRequest = () => {
 
       {/* Details Modal */}
       <Dialog
-        isOpen={showDetailsModal}
-        onClose={() => {
-          setShowDetailsModal(false)
-          setRequestStatusBeforeEdit(null)
-        }}
+        isOpen={false}
+        onClose={() => setRequestStatusBeforeEdit(null)}
         width={720}
         contentClassName="!max-h-[85vh] !overflow-y-auto"
       >
@@ -1223,10 +1247,7 @@ const EmployeeRequest = () => {
 
             <div className="flex gap-2 pt-4">
               <Button
-                onClick={() => {
-                  setShowDetailsModal(false)
-                  setRequestStatusBeforeEdit(null)
-                }}
+                onClick={() => navigate('/employee-request')}
               >
                 Close
               </Button>
@@ -1267,16 +1288,20 @@ const EmployeeRequest = () => {
         )}
       </Dialog>
 
-      {/* Candidate Selection Modal */}
-      <Dialog isOpen={showCandidateModal} onClose={() => setShowCandidateModal(false)} width={1200} height="90vh">
-        <div className="space-y-4 w-full h-full overflow-y-auto">
-          <div className="mb-4">
-            <h2 className="text-lg font-bold">
-              Select Candidates for {currentStandardRequest?.company_name}
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              Position: {currentStandardRequest?.position} ({currentStandardRequest?.number_of_employees} employees needed)
-            </p>
+      {view === 'candidates' && currentStandardRequest && (
+        <div className="space-y-4 w-full">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold">
+                Select Candidates for {currentStandardRequest.company_name}
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                Position: {currentStandardRequest.position} ({currentStandardRequest.number_of_employees} employees needed)
+              </p>
+            </div>
+            <Button type="button" onClick={() => navigate('/employee-request')}>
+              Back to Requests
+            </Button>
           </div>
 
           <div className="flex gap-2 mb-4">
@@ -1373,7 +1398,7 @@ const EmployeeRequest = () => {
           </div>
 
           <div className="flex gap-2 pt-4">
-            <Button onClick={() => setShowCandidateModal(false)}>Cancel</Button>
+            <Button onClick={() => navigate('/employee-request')}>Cancel</Button>
             <Button
               onClick={handleConfirmCandidateSelection}
               className="bg-green-600 hover:bg-green-700 text-white hover:text-white"
@@ -1382,7 +1407,10 @@ const EmployeeRequest = () => {
             </Button>
           </div>
         </div>
-      </Dialog>
+      )}
+      {view === 'candidates' && !currentStandardRequest && (
+        <p className="py-8 text-center text-gray-500">Loading request...</p>
+      )}
     </Card>
   )
 }
