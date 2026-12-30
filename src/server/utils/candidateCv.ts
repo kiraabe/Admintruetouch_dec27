@@ -88,7 +88,21 @@ async function loadPhoto(filename: string | null, photosDir: string): Promise<Bu
   }
 }
 
-export async function generateCandidateCv(candidate: Candidate, photosDir: string): Promise<Buffer> {
+async function loadPassport(filename: string | null, passportsDir: string): Promise<Buffer | null> {
+  if (!filename) return null
+  try {
+    const file = await fs.promises.readFile(path.join(passportsDir, path.basename(filename)))
+    const image = await Jimp.read(file)
+    if (Math.max(image.width, image.height) > 1800) image.scaleToFit({ w: 1800, h: 1800 })
+    return await image.getBuffer('image/jpeg')
+  } catch (error) {
+    console.warn('CV passport image could not be loaded:', error instanceof Error ? error.message : error)
+    return null
+  }
+}
+
+export async function generateCandidateCv(candidate: Candidate, photosDir: string, passportsDir: string): Promise<Buffer> {
+  const passport = await loadPassport(candidate.passport_image, passportsDir)
   const photo = await loadPhoto(candidate.profile_picture, photosDir)
   const skills = toList(parseSkillLevel(candidate.skill_level))
   const languages = toList(candidate.language_skills)
@@ -312,6 +326,20 @@ export async function generateCandidateCv(candidate: Candidate, photosDir: strin
     main.heading('Person contracted at the time of the accident')
     main.grid(contracted)
     main.space()
+  }
+
+  if (passport) {
+    doc.addPage()
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(14)
+      .fillColor(COLORS.header)
+      .text('PASSPORT COPY', PADDING, 36, { width: PAGE_WIDTH - PADDING * 2 })
+    doc.rect(PADDING, 58, 28, 2).fill(COLORS.accent)
+    doc.image(passport, PADDING, 80, {
+      fit: [PAGE_WIDTH - PADDING * 2, BOTTOM_LIMIT - 80],
+      align: 'center',
+    })
   }
 
   doc.end()

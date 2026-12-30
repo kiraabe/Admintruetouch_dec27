@@ -483,7 +483,7 @@ router.get('/:candidateId/cv', validateSession, async (req: Request, res: Respon
       }
     }
 
-    const pdf = await generateCandidateCv(candidate, profilePicturesDir)
+    const pdf = await generateCandidateCv(candidate, profilePicturesDir, passportsDir)
     const safeName = (candidate.name || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Candidate'
     const disposition = req.query.download === '1' ? 'attachment' : 'inline'
     res.setHeader('Content-Type', 'application/pdf')
@@ -499,7 +499,20 @@ router.get('/:candidateId/cv', validateSession, async (req: Request, res: Respon
 router.get('/:candidateId/passport', validateSession, async (req: Request, res: Response) => {
   try {
     const candidate = await getCandidateById(req.params.candidateId)
-    if (!candidate?.passport_image) {
+    if (!candidate) {
+      return res.status(404).json({ success: false, error: 'Candidate not found' })
+    }
+
+    const user = (req as any).user
+    if (user?.role === 'partnership') {
+      const partnershipId = await getPartnershipIdByUserId(user.user_id)
+      const visible = partnershipId ? await getCandidatesForPartnership(partnershipId) : []
+      if (!visible.some((item) => item.candidate_id === candidate.candidate_id)) {
+        return res.status(403).json({ success: false, error: 'You do not have access to this candidate' })
+      }
+    }
+
+    if (!candidate.passport_image) {
       return res.status(404).json({ success: false, error: 'Passport image not found' })
     }
     const filePath = path.join(passportsDir, path.basename(candidate.passport_image))
