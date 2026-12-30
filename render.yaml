@@ -2,7 +2,11 @@ services:
   - type: web
     name: truetouch-app
     env: node
-    plan: free
+    plan: starter
+    disk:
+      name: truetouch-uploads
+      mountPath: /opt/render/project/src/uploads
+      sizeGB: 1
     buildCommand: npm install && npm run build:production
     startCommand: npm run start:production
     envVars:

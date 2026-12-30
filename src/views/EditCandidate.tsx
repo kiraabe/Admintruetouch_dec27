@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import CandidateCvButtons from '@/components/shared/CandidateCvButtons'
 import Card from '@/components/ui/Card'
+import Dialog from '@/components/ui/Dialog'
 import { notify } from '@/utils/notification'
 import { getCandidateProfilePictureUrl, getCandidateCVUrl } from '@/utils/imageUrl'
 
@@ -210,6 +211,9 @@ const EditCandidate = () => {
   const [profilePicturePreview, setProfilePicturePreview] = useState('')
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null)
+  const [introVideoPreview, setIntroVideoPreview] = useState('')
+  const [showIntroVideo, setShowIntroVideo] = useState(false)
+  const [introVideoError, setIntroVideoError] = useState(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [filteredLocations, setFilteredLocations] = useState<string[]>([])
@@ -233,6 +237,16 @@ const EditCandidate = () => {
   const [uncertainFields, setUncertainFields] = useState<Record<string, string>>({})
   const passportEditedFields = useRef(new Set<string>())
   const passportScanRequest = useRef(0)
+
+  useEffect(() => {
+    if (!introVideoFile) {
+      setIntroVideoPreview('')
+      return
+    }
+    const url = URL.createObjectURL(introVideoFile)
+    setIntroVideoPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [introVideoFile])
 
   const [formData, setFormData] = useState({
     name: '',
@@ -748,6 +762,7 @@ const EditCandidate = () => {
       return
     }
     setIntroVideoFile(file)
+    setIntroVideoError(false)
   }
 
   const handleExperienceChange = (value: string) => {
@@ -1752,16 +1767,30 @@ const EditCandidate = () => {
                       <h4 className="mb-6 font-semibold">Intro Video</h4>
                       <div className="bg-gray-100 dark:bg-gray-700 rounded-lg text-center p-4">
                         {introVideoFile ? (
-                          <p className="text-sm mb-4 break-all">{introVideoFile.name}</p>
+                          <div className="mb-4">
+                            <p className="text-sm break-all">{introVideoFile.name}</p>
+                            <button
+                              type="button"
+                              className="mt-2 text-sm underline"
+                              onClick={() => {
+                                setIntroVideoError(false)
+                                setShowIntroVideo(true)
+                              }}
+                            >
+                              Preview selected video
+                            </button>
+                          </div>
                         ) : candidate?.intro_video ? (
-                          <a
-                            href={`/uploads/candidates/intro_videos/${candidate.intro_video}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-sm mb-4 inline-block underline"
+                          <button
+                            type="button"
+                            className="mb-4 inline-block text-sm underline"
+                            onClick={() => {
+                              setIntroVideoError(false)
+                              setShowIntroVideo(true)
+                            }}
                           >
                             View current intro video
-                          </a>
+                          </button>
                         ) : (
                           <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">No intro video uploaded</p>
                         )}
@@ -1956,6 +1985,26 @@ const EditCandidate = () => {
           </div>
         </form>
       </div>
+      <Dialog isOpen={showIntroVideo} onClose={() => setShowIntroVideo(false)} width={960}>
+        {showIntroVideo && (
+          <div className="pt-8">
+            {introVideoError ? (
+              <p className="py-8 text-center" role="alert">
+                This video could not be played. The file may be missing, or its format is not supported by this browser. MP4 with H.264 works best.
+              </p>
+            ) : (
+              <video
+                src={introVideoFile ? introVideoPreview : `/uploads/candidates/intro_videos/${candidate?.intro_video}`}
+                controls
+                autoPlay
+                playsInline
+                className="w-full max-h-[75vh] rounded-lg bg-black"
+                onError={() => setIntroVideoError(true)}
+              />
+            )}
+          </div>
+        )}
+      </Dialog>
     </main>
   )
 }

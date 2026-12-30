@@ -90,7 +90,13 @@ const upload = multer({
 })
 
 // ─── Core middleware ──────────────────────────────────────────────────────────
-app.use(helmet())
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: { 'media-src': ["'self'", 'blob:'] },
+        },
+    }),
+)
 app.use(
     cors({
         origin: process.env.CORS_ORIGIN?.split(',') || [
