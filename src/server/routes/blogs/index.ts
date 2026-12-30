@@ -191,7 +191,10 @@ router.put('/:id', async (req: Request, res: Response) => {
             `UPDATE blogs SET
         slug = $1, title_en = $2, title_am = $3, excerpt_en = $4, body_en = $5,
         featured_image = $6, author_name = $7, author_avatar = $8, author_role_en = $9,
-        author_bio_en = $10, publish_date = $11, reading_time = $12, tags = $13,
+        author_bio_en = $10,
+        publish_date = CASE WHEN status = 'draft' THEN $11::timestamp
+                            ELSE COALESCE(publish_date, $11::timestamp) END,
+        reading_time = $12, tags = $13,
         pull_quote_en = $14, pull_quote_author = $15, status = $16,
         previous_post_slug = $17, next_post_slug = $18, view_count = $19, created_by = $20,
         updated_at = CURRENT_TIMESTAMP

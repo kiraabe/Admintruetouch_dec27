@@ -71,12 +71,6 @@ const emptyForm: BlogForm = {
 
 const formatDateTime = (value: string | null) =>
     value ? new Date(value).toLocaleString() : 'Not scheduled'
-const getTodayDateTime = () => {
-    const date = new Date()
-    const offset = date.getTimezoneOffset()
-    return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16)
-}
-
 interface FieldProps {
     label: string
     type?: string
@@ -376,7 +370,7 @@ const Blog = () => {
                         ...formData,
                         featured_image: featuredImage,
                         author_avatar: authorAvatar,
-                        publish_date: getTodayDateTime(),
+                        publish_date: new Date().toISOString(),
                         reading_time: calculateReadingTime(formData.body_en),
                         created_by: user?.userId || '',
                         view_count: selectedBlog ? selectedBlog.view_count : 0,
