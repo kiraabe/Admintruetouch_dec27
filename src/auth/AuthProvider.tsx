@@ -85,6 +85,7 @@ function AuthProvider({ children }: AuthProviderProps) {
 
     const handleSignOut = () => {
         setToken('')
+        localStorage.removeItem('lastActivity')
         setUser({})
         setSessionSignedIn(false)
     }

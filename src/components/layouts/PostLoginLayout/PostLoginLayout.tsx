@@ -8,6 +8,9 @@ import {
     LAYOUT_BLANK,
 } from '@/constants/theme.constant'
 import Loading from '@/components/shared/Loading'
+import SessionTimeoutWarning from '@/components/SessionTimeoutWarning'
+import SessionService from '@/services/SessionService'
+import { useSessionTimeout } from '@/hooks/useSessionTimeout'
 import type { CommonProps } from '@/@types/common'
 import type { LazyExoticComponent, JSX } from 'react'
 import type { LayoutType } from '@/@types/theme'
@@ -32,19 +35,35 @@ const layouts: Layouts = {
     [LAYOUT_BLANK]: lazy(() => import('./components/Blank')),
 }
 
+const SessionTimeoutManager = () => {
+    const { showWarning, timeLeft, handleExtendSession } = useSessionTimeout()
+
+    return (
+        <SessionTimeoutWarning
+            isOpen={showWarning}
+            timeLeft={timeLeft}
+            onExtend={handleExtendSession}
+            onLogout={SessionService.expireSession}
+        />
+    )
+}
+
 const PostLoginLayout = ({ layoutType, children }: PostLoginLayoutProps) => {
     const AppLayout = layouts[layoutType] ?? layouts[Object.keys(layouts)[0]]
 
     return (
-        <Suspense
-            fallback={
-                <div className="flex flex-auto flex-col h-[100vh]">
-                    <Loading loading={true} />
-                </div>
-            }
-        >
-            <AppLayout>{children}</AppLayout>
-        </Suspense>
+        <>
+            <SessionTimeoutManager />
+            <Suspense
+                fallback={
+                    <div className="flex flex-auto flex-col h-[100vh]">
+                        <Loading loading={true} />
+                    </div>
+                }
+            >
+                <AppLayout>{children}</AppLayout>
+            </Suspense>
+        </>
     )
 }
 
