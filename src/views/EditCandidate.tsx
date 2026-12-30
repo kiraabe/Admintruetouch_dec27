@@ -852,10 +852,6 @@ const EditCandidate = () => {
       newErrors.medical_status = 'Medical status is required'
     }
 
-    if (selectedLanguages.length === 0) {
-      newErrors.language_skills = 'At least one language is required'
-    }
-
     if (!formData.country) {
       newErrors.country = 'Country is required'
     }
@@ -917,13 +913,8 @@ const EditCandidate = () => {
         : []
       formDataToSend.append('experience_entries', JSON.stringify(experienceToSend))
 
-      if (selectedSkills.length > 0) {
-        formDataToSend.append('skill_level', selectedSkills.join(', '))
-      }
-
-      if (selectedLanguages.length > 0) {
-        formDataToSend.append('language_skills', selectedLanguages.join(', '))
-      }
+      formDataToSend.append('skill_level', selectedSkills.join(', '))
+      formDataToSend.append('language_skills', selectedLanguages.join(', '))
 
       if (passportFile) {
         formDataToSend.append('passport', passportFile)
