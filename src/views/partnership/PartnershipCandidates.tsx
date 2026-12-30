@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { JOB_CATEGORIES, normalizeJobCategory } from '@/constants/jobCategories.constant'
 import { useNavigate } from 'react-router'
 import Cookies from 'js-cookie'
 import CandidateCvButtons, { openCandidateCv } from '@/components/shared/CandidateCvButtons'
@@ -54,22 +55,6 @@ interface Candidate {
   created_at: Date
   updated_at: Date
 }
-
-const JOB_CATEGORIES = [
-  'Housekeepers',
-  'Cleaners',
-  'Nannies and caregivers',
-  'Drivers',
-  'Warehouse staff',
-  'Retail store employees',
-  'Waiters/waitresses',
-  'Laundry services',
-  '5-star hotel security',
-  'Kitchen helpers',
-  'Construction workers',
-  'Laborers',
-  'Electricians',
-]
 
 const EDUCATION_LEVELS = ['Primary', 'Secondary', 'Diploma', 'Bachelor', 'Master', 'PhD']
 const SKILL_LEVELS = ['Entry', 'Intermediate', 'Advanced', 'Expert']
@@ -203,7 +188,12 @@ const PartnershipCandidates = () => {
       }
       const data = JSON.parse(text)
       if (data.success) {
-        setCandidates(data.data || [])
+        setCandidates(
+          (data.data || []).map((candidate: Candidate) => ({
+            ...candidate,
+            job_category: candidate.job_category ? normalizeJobCategory(candidate.job_category) : null,
+          })),
+        )
         setTotalCandidates(data.total || 0)
       } else {
         console.error('API returned success: false', data)

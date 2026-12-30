@@ -1,3 +1,4 @@
+import { JOB_CATEGORIES, SKILLS_BY_CATEGORY, normalizeJobCategory } from '@/constants/jobCategories.constant'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import Cookies from 'js-cookie'
@@ -49,38 +50,6 @@ interface Candidate {
   intro_video: string | null
   created_at: Date
   updated_at: Date
-}
-
-const JOB_CATEGORIES = [
-  'Housekeepers',
-  'Cleaners',
-  'Nannies and caregivers',
-  'Drivers',
-  'Warehouse staff',
-  'Retail store employees',
-  'Waiters/waitresses',
-  'Laundry services',
-  '5-star hotel security',
-  'Kitchen helpers',
-  'Construction workers',
-  'Laborers',
-  'Electricians',
-]
-
-const SKILLS_BY_CATEGORY: Record<string, string[]> = {
-  'Housekeepers': ['Cleaning', 'Laundry', 'Dishwashing', 'Organization', 'Time Management', 'Customer Service'],
-  'Cleaners': ['Floor Cleaning', 'Sanitization', 'Equipment Operation', 'Chemical Knowledge', 'Safety Procedures', 'Attention to Detail'],
-  'Nannies and caregivers': ['Childcare', 'First Aid/CPR', 'Meal Preparation', 'Educational Support', 'Patience', 'Safety Awareness'],
-  'Drivers': ['Defensive Driving', 'GPS Navigation', 'Vehicle Maintenance', 'Road Safety', 'Time Management', 'Customer Service'],
-  'Warehouse staff': ['Inventory Management', 'Forklift Operation', 'Organization', 'Physical Stamina', 'Safety Compliance', 'Attention to Detail'],
-  'Retail store employees': ['Customer Service', 'Cash Handling', 'Product Knowledge', 'Sales Skills', 'Visual Merchandising', 'Communication'],
-  'Waiters/waitresses': ['Customer Service', 'Food Service', 'Communication', 'Multitasking', 'Problem Solving', 'Professionalism'],
-  'Laundry services': ['Stain Removal', 'Ironing', 'Fabric Care', 'Equipment Operation', 'Quality Control', 'Time Management'],
-  '5-star hotel security': ['Security Protocols', 'Customer Service', 'Conflict Resolution', 'First Aid', 'Surveillance', 'Physical Fitness'],
-  'Kitchen helpers': ['Food Preparation', 'Kitchen Safety', 'Sanitation', 'Organization', 'Teamwork', 'Efficiency'],
-  'Construction workers': ['Safety Procedures', 'Equipment Handling', 'Teamwork', 'Physical Strength', 'Technical Knowledge', 'Problem Solving'],
-  'Laborers': ['Physical Stamina', 'Safety Awareness', 'Teamwork', 'Equipment Operation', 'Organization', 'Attention to Detail'],
-  'Electricians': ['Electrical Wiring', 'Maintenance', 'Circuit Installation', 'Troubleshooting', 'Safety Procedures', 'Equipment Handling'],
 }
 
 const EDUCATION_LEVELS = ['Primary', 'Secondary', 'Diploma', 'Bachelor', 'Master', 'PhD']
@@ -328,7 +297,7 @@ const EditCandidate = () => {
           religion: cand.religion || '',
           marital_status: cand.marital_status || '',
           number_of_children: String(cand.number_of_children ?? ''),
-          job_category: cand.job_category || '',
+          job_category: normalizeJobCategory(cand.job_category || ''),
           skill_level: cand.skill_level || '',
           education_level: cand.education_level || '',
           country: cand.country || '',
@@ -393,16 +362,7 @@ const EditCandidate = () => {
 
           const uniqueSkills = Array.from(new Set(allSkills))
 
-          // Only keep skills that exist in the current job category
-          const jobCategory = cand.job_category
-          if (jobCategory && SKILLS_BY_CATEGORY[jobCategory]) {
-            const validSkills = uniqueSkills.filter(skill =>
-              SKILLS_BY_CATEGORY[jobCategory].includes(skill)
-            )
-            setSelectedSkills(validSkills)
-          } else {
-            setSelectedSkills(uniqueSkills)
-          }
+          setSelectedSkills(uniqueSkills)
         }
 
         if (cand.language_skills) {
@@ -990,7 +950,9 @@ const EditCandidate = () => {
     )
   }
 
-  const availableSkills = formData.job_category ? SKILLS_BY_CATEGORY[formData.job_category] || [] : []
+  const availableSkills = formData.job_category
+    ? Array.from(new Set([...(SKILLS_BY_CATEGORY[formData.job_category] || []), ...selectedSkills]))
+    : []
 
   return (
     <main className="h-full">
