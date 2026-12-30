@@ -227,6 +227,7 @@ const EditCandidate = () => {
   const [passportFile, setPassportFile] = useState<File | null>(null)
   const [passportPreview, setPassportPreview] = useState('')
   const [passportRemoved, setPassportRemoved] = useState(false)
+  const [passportStorageError, setPassportStorageError] = useState('')
   const [scanningPassport, setScanningPassport] = useState(false)
   const [passportScanError, setPassportScanError] = useState('')
   const [uncertainFields, setUncertainFields] = useState<Record<string, string>>({})
@@ -529,11 +530,16 @@ const EditCandidate = () => {
       const response = await fetch(`/api/candidates/${candidateId}/passport`, {
         headers: { Authorization: `Bearer ${getAuthToken()}` },
       })
-      if (!response.ok) throw new Error('Failed to load passport image')
+      if (response.status === 404) {
+        setPassportRemoved(true)
+        setPassportStorageError('The stored passport image is unavailable. Upload a replacement before saving if one is needed.')
+        return
+      }
+      if (!response.ok) throw new Error(`Failed to load passport image (error ${response.status})`)
       setPassportPreview(await readFileAsDataUrl(await response.blob()))
     } catch (error) {
       console.error('Error loading passport image:', error)
-      notify.error('Error', 'Could not load the stored passport image')
+      notify.error('Error', error instanceof Error ? error.message : 'Could not load the stored passport image')
     }
   }
 
@@ -633,6 +639,7 @@ const EditCandidate = () => {
     }
     setPassportFile(file)
     setPassportRemoved(false)
+    setPassportStorageError('')
     setFieldErrors((prev) => ({ ...prev, passport: '' }))
     readFileAsDataUrl(file)
       .then(setPassportPreview)
@@ -646,6 +653,7 @@ const EditCandidate = () => {
     setPassportFile(null)
     setPassportPreview('')
     setPassportScanError('')
+    setPassportStorageError('')
     setPassportRemoved(!isNewCandidate && Boolean(candidate?.passport_image))
   }
 
@@ -1044,6 +1052,11 @@ const EditCandidate = () => {
                         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">JPG or PNG, up to 10MB</p>
                         {passportScanError && (
                           <p className="text-red-600 dark:text-red-400 text-xs mt-2">{passportScanError}</p>
+                        )}
+                        {passportStorageError && (
+                          <p className="text-amber-700 dark:text-amber-400 text-xs mt-2" role="status">
+                            {passportStorageError}
+                          </p>
                         )}
                         {fieldErrors.passport && (
                           <p className="text-red-600 dark:text-red-400 text-xs mt-2">{fieldErrors.passport}</p>
